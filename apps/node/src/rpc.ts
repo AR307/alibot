@@ -26,7 +26,9 @@ import type { BackgroundJobs } from './jobs';
 import type { ConversationExecution } from './execution/sessions';
 import type { CommandOperations } from './command-operations';
 import type { McpServers } from './mcp';
+import type { RecycleBin } from './recycle-bin';
 interface RpcFeatures {
+  recycle: RecycleBin;
   mcp: McpServers;
   spaces: Spaces;
   jobs: BackgroundJobs;
@@ -404,11 +406,12 @@ export class NodeRpc {
       }
       case 'bots.update':
         return this.features.bots.update(request.params);
-      case 'bots.archive':
-        this.features.bots.archive(request.params.botId);
-        if (this.features.routines.routes().some((route) => route.botId === request.params.botId))
-          await this.features.routines.syncRoutes();
-        return {};
+      case 'bots.delete':
+        return this.features.recycle.move(request.params.botId);
+      case 'recycle.list':
+        return this.features.recycle.list();
+      case 'recycle.restore':
+        return this.features.recycle.restore(request.params.botId);
       case 'bots.permissions.get':
         return {
           mode: await this.features.hermes.approvalMode(

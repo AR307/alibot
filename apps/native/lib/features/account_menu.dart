@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../data/client.dart';
 import '../ui/design.dart';
+import 'recycle_bin.dart';
 
 /// Your initial on a disc: the mark of the account.
 class AccountMark extends StatelessWidget {
@@ -226,6 +227,16 @@ class AccountQuick extends StatelessWidget {
               () {
                 close();
                 onStatistics();
+              },
+              end: next,
+            ),
+            go(
+              'account-recycle',
+              Symbols.delete,
+              c.tr('回收站', 'Recycle Bin'),
+              () {
+                close();
+                openPage(context, RecycleBinPage(client: c));
               },
               end: next,
             ),

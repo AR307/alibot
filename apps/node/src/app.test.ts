@@ -575,9 +575,7 @@ describe('Node group journeys with the recorded Hermes HTTP service', () => {
       );
       expect(groupRuns[2]?.input).not.toContain('User: runs-basic');
       expect(groupRuns[2]?.input).toContain('Writer (@writer): PHASE2_TARGET_OK');
-      await expect(
-        app.handle(request('bots.archive', { botId: lead.bot.botId })),
-      ).rejects.toMatchObject({ code: 'conflict' });
+      expect(app.database.bot(lead.bot.botId)?.archived).toBe(false);
 
       let before = relay.inspectRuns().length;
       schedule.push('group-researcher', 'group-writer');
@@ -805,7 +803,7 @@ describe('Node group journeys with the recorded Hermes HTTP service', () => {
             .some((run) => run.conversationId === privateConversation.conversationId),
       );
       expect(relay.inspectRuns().at(-1)?.sessionId).toBe(privateSessionId);
-      await app.handle(request('bots.archive', { botId: lead.bot.botId }));
+      await app.handle(request('bots.delete', { botId: lead.bot.botId }));
       expect(app.database.bot(lead.bot.botId)?.archived).toBe(true);
       expect(schedule).toHaveLength(0);
     } finally {

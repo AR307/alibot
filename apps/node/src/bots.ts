@@ -91,11 +91,4 @@ export class BotService {
     this.database.putBot(bot);
     return { bot };
   }
-  archive(botId: string) {
-    const bot = this.get(botId);
-    if (this.database.groups().some((group) => group.botIds.includes(botId)))
-      throw new NodeFault('conflict', 'Remove this bot from active groups before archiving it');
-    this.database.putBot({ ...bot, archived: true });
-    return {};
-  }
 }

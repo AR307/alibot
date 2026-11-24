@@ -45,7 +45,11 @@ export class GroupExecution {
   ) {
     const group = this.database.group(conversation.groupId);
     if (!group || group.archived) throw new NodeFault('not_found', 'Group not found');
-    const roster = group.botIds.map((botId) => this.bots.get(botId));
+    const roster = group.botIds.flatMap((botId) => {
+      const bot = this.database.bot(botId);
+      return bot && !bot.archived ? [bot] : [];
+    });
+    if (!roster.length) throw new NodeFault('not_found', 'No active group members');
     const active =
       this.runs.current(conversation.conversationId) ??
       this.database.runs().find((run) => run.conversationId === conversation.conversationId);
@@ -91,7 +95,11 @@ export class GroupExecution {
       conversationId: conversation.conversationId,
       group,
       roster,
-      queue: command ? [command.botId] : mentioned.length ? mentioned : [group.leadBotId],
+      queue: command
+        ? [command.botId]
+        : mentioned.length
+          ? mentioned
+          : [roster.find((bot) => bot.botId === group.leadBotId)?.botId ?? roster[0]!.botId],
       commandInput: command?.input,
       commandModelOverride: command?.modelOverride,
       count: 0,

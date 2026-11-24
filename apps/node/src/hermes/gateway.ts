@@ -151,6 +151,7 @@ export class HermesGateway {
   private sequence = 0;
   private openedGeneration = 0;
   private pending = new Map<number, Pending>();
+  private subscriptions = new Map<string, string>();
   readonly listeners = new Set<(frame: GatewayFrame) => void>();
   onRequest?: (
     method: string,
@@ -236,6 +237,7 @@ export class HermesGateway {
         throw new Error('Hermes gateway protocol mismatch');
       }
       this.openedGeneration++;
+      this.subscriptions.clear();
       return socket;
     })();
     try {
@@ -309,6 +311,10 @@ export class HermesGateway {
       this.pending.set(id, {
         resolve: (value) => {
           clearTimeout(timer);
+          if (method === 'session.create' || method === 'session.resume') {
+            const snapshot = value as { session_id: string; subscription_id: string };
+            this.subscriptions.set(snapshot.session_id, snapshot.subscription_id);
+          }
           resolve(value as T);
         },
         reject: (error) => {
@@ -323,5 +329,16 @@ export class HermesGateway {
   close() {
     this.socket?.close();
     this.socket = undefined;
+    this.subscriptions.clear();
+  }
+
+  /** Release native viewers before parking their profile and closing its database. */
+  async closeViewers() {
+    if (this.socket?.readyState === WebSocket.OPEN)
+      for (const [session_id, subscription_id] of this.subscriptions) {
+        await this.rpc('session.detach', { session_id, subscription_id });
+        this.subscriptions.delete(session_id);
+      }
+    this.close();
   }
 }

@@ -692,11 +692,15 @@ class _BotEditorState extends State<BotEditor> {
                                                   'Archive this group?',
                                                 )
                                               : c.tr(
-                                                  '归档此 Bot？',
-                                                  'Archive this Bot?',
+                                                  '删除此 Dot？',
+                                                  'Delete this Dot?',
                                                 ),
                                         ),
-                                        content: Text(name.text),
+                                        content: Text(
+                                          widget.group
+                                              ? name.text
+                                              : '${name.text}\n${c.tr('30 天内可从回收站恢复。', 'Restore from the Recycle Bin within 30 days.')}',
+                                        ),
                                         actions: [
                                           TextButton(
                                             onPressed: () =>
@@ -706,7 +710,11 @@ class _BotEditorState extends State<BotEditor> {
                                           FilledButton(
                                             onPressed: () =>
                                                 Navigator.pop(context, true),
-                                            child: Text(c.tr('归档', 'Archive')),
+                                            child: Text(
+                                              widget.group
+                                                  ? c.tr('归档', 'Archive')
+                                                  : c.tr('删除', 'Delete'),
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -717,7 +725,7 @@ class _BotEditorState extends State<BotEditor> {
                                       await c.rpc(
                                         widget.group
                                             ? 'groups.archive'
-                                            : 'bots.archive',
+                                            : 'bots.delete',
                                         {
                                           widget.group ? 'groupId' : 'botId':
                                               widget.existing![widget.group
@@ -726,6 +734,29 @@ class _BotEditorState extends State<BotEditor> {
                                         },
                                       );
                                       if (context.mounted) {
+                                        if (!widget.group) {
+                                          await showDialog<void>(
+                                            context: context,
+                                            builder: (dialog) => AlertDialog(
+                                              content: Text(
+                                                c.tr(
+                                                  '已将该 dot 和相关文件移动到回收站',
+                                                  'This Dot and its related files have been moved to the Recycle Bin',
+                                                ),
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(dialog),
+                                                  child: Text(
+                                                    c.tr('关闭', 'Close'),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }
+                                        if (!context.mounted) return;
                                         setState(() => busy = false);
                                         Navigator.pop(context);
                                       }
@@ -738,7 +769,11 @@ class _BotEditorState extends State<BotEditor> {
                                       }
                                     }
                                   },
-                            child: Text(c.tr('归档', 'Archive')),
+                            child: Text(
+                              widget.group
+                                  ? c.tr('归档', 'Archive')
+                                  : c.tr('删除', 'Delete'),
+                            ),
                           ),
                         const Spacer(),
                         FilledButton(

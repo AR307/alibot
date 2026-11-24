@@ -296,6 +296,7 @@ export function recordedManagementRuntime(
       listeners: new Set(),
       rpc,
       close: () => {},
+      closeViewers: async () => {},
     } as unknown as HermesGateway;
     gateways.set(profile, value);
     return value;

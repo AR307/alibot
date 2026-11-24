@@ -121,6 +121,11 @@ it('attributes group turns sharing a private session by native execution and ret
   expect(beforeWebhook.id).toBe(bot.botId + ':cron:job');
   expect(afterWebhook.id).toBe(beforeWebhook.id);
   expect(afterWebhook.kind).toBe('routine');
+  // A Dot in the Recycle Bin must stay parked instead of being woken by the next poll.
+  db.putBot({ ...bot, archived: true });
+  const beforeRecyclePoll = batches.length;
+  await usage.sync();
+  expect(batches).toHaveLength(beforeRecyclePoll);
   await usage.close();
   db.db.close();
 });

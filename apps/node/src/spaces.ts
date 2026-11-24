@@ -83,7 +83,11 @@ export class Spaces {
     readonly hermes: HermesRuntime,
   ) {}
   list() {
-    return { spaces: this.database.spaces().filter((space) => space.version > 0) };
+    return {
+      spaces: this.database
+        .spaces()
+        .filter((space) => space.version > 0 && this.database.bot(space.botId)?.archived === false),
+    };
   }
   get(id: string) {
     const space = this.database.space(id);
