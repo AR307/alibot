@@ -171,7 +171,6 @@ class _ChatPageState extends State<ChatPage>
 
   void markViewed() {
     if (!mounted ||
-        away ||
         !widget.readingVisible ||
         !c.connection.active ||
         (DesktopHost.supported && !DesktopHost.focused.value) ||

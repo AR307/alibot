@@ -4,6 +4,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'design.dart';
+import 'message_code_block.dart';
 
 /// Chinese prose commonly places bold punctuation directly before the next word.
 /// Extend the parser at that boundary instead of rewriting stored model output.
@@ -35,6 +36,7 @@ class MessageMarkdown extends StatelessWidget {
       data: data,
       extensionSet: md.ExtensionSet.gitHubFlavored,
       inlineSyntaxes: [CjkStrongSyntax()],
+      builders: {'pre': _CodeBlockBuilder(color)},
       styleSheet: markdownStyle(context, color: color),
       onTapLink: (_, href, _) {
         if (href != null) {
@@ -50,4 +52,18 @@ class MessageMarkdown extends StatelessWidget {
           : body,
     );
   }
+}
+
+class _CodeBlockBuilder extends MarkdownElementBuilder {
+  final Color? color;
+  _CodeBlockBuilder(this.color);
+  @override
+  bool isBlockElement() => true;
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) => MessageCodeBlock(text: element.textContent, color: color);
 }

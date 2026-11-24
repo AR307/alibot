@@ -825,6 +825,10 @@ class _CatAvatarState extends State<CatAvatar> with TickerProviderStateMixin {
   void didUpdateWidget(CatAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.working != widget.working) sync();
+    if (!widget.twitch || widget.working) {
+      twitch.stop();
+      twitch.value = 0;
+    }
     if (widget.twitch &&
         !oldWidget.twitch &&
         !widget.working &&

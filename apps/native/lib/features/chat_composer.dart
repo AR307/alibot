@@ -128,6 +128,43 @@ class ChatComposerState extends State<ChatComposer> {
   String? quoted;
   final field = FocusNode();
 
+  KeyEventResult inputKey(FocusNode node, KeyEvent event) {
+    if (!field.hasFocus ||
+        Platform.isAndroid ||
+        Platform.isIOS ||
+        event is KeyUpEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    final value = input.value;
+    if (value.composing.isValid && !value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    if (HardwareKeyboard.instance.isControlPressed) {
+      final at = value.selection.isValid
+          ? value.selection
+          : TextSelection.collapsed(offset: value.text.length);
+      input.value = value.replaced(at, '\n');
+    } else if (event is KeyDownEvent) {
+      unawaited(send());
+    }
+    return KeyEventResult.handled;
+  }
+
+  Future<bool> pasteImage() async {
+    final key = draftKey;
+    try {
+      final image = await clipboardImage();
+      if (!mounted || !field.hasFocus || key != draftKey) return true;
+      if (image == null) return false;
+      await attachFile(bytes: image, imageOnly: true);
+    } catch (e) {
+      if (mounted) showError('$e');
+    }
+    return true;
+  }
+
   void quote(String words) {
     setState(() => quoted = words.trim());
     c.quotes[draftKey] = words.trim();
@@ -419,46 +456,69 @@ class ChatComposerState extends State<ChatComposer> {
     final hasText = input.text.trim().isNotEmpty || attached.isNotEmpty;
     final composerField = Focus(
       canRequestFocus: false,
-      skipTraversal: true,
-      // Enter sends, Ctrl+Enter starts a new line. While an input method is
-      // composing, Enter is its own.
-      onKeyEvent: (node, event) {
-        if (event is KeyUpEvent ||
-            (event.logicalKey != LogicalKeyboardKey.enter &&
-                event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
-          return KeyEventResult.ignored;
-        }
-        final value = input.value;
-        if (value.composing.isValid && !value.composing.isCollapsed) {
-          return KeyEventResult.ignored;
-        }
-        if (HardwareKeyboard.instance.isControlPressed) {
-          final at = value.selection.isValid
-              ? value.selection
-              : TextSelection.collapsed(offset: value.text.length);
-          input.value = value.replaced(at, '\n');
-          return KeyEventResult.handled;
-        }
-        send();
-        return KeyEventResult.handled;
-      },
-      child: TextField(
-        key: const ValueKey('chat-input'),
-        controller: input,
-        scrollController: inputScroll,
-        focusNode: field,
-        minLines: 1,
-        maxLines: 7,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          filled: false,
-          isDense: true,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          disabledBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 6),
-          hintText: c.tr('发消息', 'Message'),
+      onKeyEvent: inputKey,
+      child: Actions(
+        actions: {PasteTextIntent: _PasteImageAction(pasteImage)},
+        child: TextField(
+          key: const ValueKey('chat-input'),
+          controller: input,
+          scrollController: inputScroll,
+          focusNode: field,
+          keyboardType: TextInputType.multiline,
+          textInputAction: TextInputAction.newline,
+          onTapOutside: (_) => field.unfocus(),
+          contentInsertionConfiguration: ContentInsertionConfiguration(
+            allowedMimeTypes: const [
+              'image/png',
+              'image/jpeg',
+              'image/webp',
+              'image/gif',
+            ],
+            onContentInserted: (content) {
+              if (content.data != null) {
+                unawaited(attachFile(bytes: content.data!, imageOnly: true));
+              }
+            },
+          ),
+          contextMenuBuilder: (context, editable) => FutureBuilder(
+            future: clipboardImage(),
+            builder: (context, snapshot) {
+              final image = snapshot.data;
+              final buttons = editable.contextMenuButtonItems;
+              return AdaptiveTextSelectionToolbar.buttonItems(
+                anchors: editable.contextMenuAnchors,
+                buttonItems: image == null
+                    ? buttons
+                    : [
+                        ...buttons.where(
+                          (item) => item.type != ContextMenuButtonType.paste,
+                        ),
+                        ContextMenuButtonItem(
+                          type: ContextMenuButtonType.paste,
+                          onPressed: () {
+                            editable.hideToolbar();
+                            unawaited(
+                              attachFile(bytes: image, imageOnly: true),
+                            );
+                          },
+                        ),
+                      ],
+              );
+            },
+          ),
+          minLines: 1,
+          maxLines: 7,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            filled: false,
+            isDense: true,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 6),
+            hintText: c.tr('发消息', 'Message'),
+          ),
         ),
       ),
     );
@@ -844,6 +904,21 @@ class ChatComposerState extends State<ChatComposer> {
     );
 
     return composer;
+  }
+}
+
+class _PasteImageAction extends Action<PasteTextIntent> {
+  final Future<bool> Function() pasteImage;
+  _PasteImageAction(this.pasteImage);
+  @override
+  Object? invoke(PasteTextIntent intent) {
+    final textPaste = callingAction;
+    unawaited(
+      pasteImage().then((inserted) {
+        if (!inserted) textPaste?.invoke(intent);
+      }),
+    );
+    return null;
   }
 }
 

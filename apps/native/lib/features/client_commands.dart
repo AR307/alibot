@@ -14,6 +14,17 @@ import '../data/account.dart';
 import '../platform/desktop.dart';
 import '../ui/design.dart';
 
+Future<Uint8List?> clipboardImage() async {
+  final image = await Pasteboard.image;
+  if (image == null || image.isEmpty) return null;
+  final codec = await ui.instantiateImageCodec(image);
+  final frame = await codec.getNextFrame();
+  final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+  frame.image.dispose();
+  codec.dispose();
+  return png!.buffer.asUint8List();
+}
+
 /// Device actions never read a server clipboard or a server-local image path.
 Future<void> clientCommand(
   BuildContext context,
@@ -58,18 +69,13 @@ Future<void> clientCommand(
   }
   if (name == '/paste') {
     if (arg.isNotEmpty) throw RelayError('Usage: /paste');
-    final image = await Pasteboard.image;
-    if (image == null || image.isEmpty) {
+    final image = await clipboardImage();
+    if (image == null) {
       throw RelayError(
         c.tr('当前设备剪贴板没有可读取的图片', 'No readable image in this device’s clipboard'),
       );
     }
-    final codec = await ui.instantiateImageCodec(image);
-    final frame = await codec.getNextFrame();
-    final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-    frame.image.dispose();
-    codec.dispose();
-    await attach(bytes: png!.buffer.asUint8List(), imageOnly: true);
+    await attach(bytes: image, imageOnly: true);
     return;
   }
   final key = name.substring(1);

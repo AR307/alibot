@@ -33,6 +33,14 @@ class ChatMessage {
       taskRole != 'execution' &&
       (kind == 'text' || kind == 'commentary') &&
       '${content['text'] ?? ''}'.trim().isNotEmpty;
+  bool get isUnreadReply =>
+      author.type == 'bot' &&
+      kind == 'text' &&
+      status == 'done' &&
+      taskRole != 'execution' &&
+      ('${content['text'] ?? ''}'.trim().isNotEmpty ||
+          (content['files'] as List? ?? const []).isNotEmpty ||
+          (content['spaces'] as List? ?? const []).isNotEmpty);
 
   Json toJson() => {
     'taskId': ?taskId,
