@@ -97,36 +97,43 @@ class _MessageCodeBlockState extends State<MessageCodeBlock> {
               child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context)
                     .copyWith(scrollbars: false),
-                child: Scrollbar(
-                  controller: horizontal,
-                  thumbVisibility: true,
-                  interactive: true,
-                  notificationPredicate: (n) =>
-                      n.metrics.axis == Axis.horizontal,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  removeBottom: true,
+                  removeLeft: true,
+                  removeRight: true,
                   child: Scrollbar(
-                    controller: vertical,
+                    controller: horizontal,
                     thumbVisibility: true,
                     interactive: true,
                     notificationPredicate: (n) =>
-                        n.metrics.axis == Axis.vertical,
-                    child: SingleChildScrollView(
+                        n.metrics.axis == Axis.horizontal,
+                    child: Scrollbar(
                       controller: vertical,
-                      primary: false,
+                      thumbVisibility: true,
+                      interactive: true,
+                      notificationPredicate: (n) =>
+                          n.metrics.axis == Axis.vertical,
                       child: SingleChildScrollView(
-                        controller: horizontal,
+                        controller: vertical,
                         primary: false,
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.fromLTRB(12, 0, 16, 16),
-                        child: Text(
-                          text,
-                          textDirection: TextDirection.ltr,
-                          softWrap: false,
-                          style: markdownStyle(context, color: widget.color)
-                              .code!
-                              .copyWith(
-                                backgroundColor: Colors.transparent,
-                                height: 1.5,
-                              ),
+                        child: SingleChildScrollView(
+                          controller: horizontal,
+                          primary: false,
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 16, 16),
+                          child: Text(
+                            text,
+                            textDirection: TextDirection.ltr,
+                            softWrap: false,
+                            style: markdownStyle(context, color: widget.color)
+                                .code!
+                                .copyWith(
+                                  backgroundColor: Colors.transparent,
+                                  height: 1.5,
+                                ),
+                          ),
                         ),
                       ),
                     ),
