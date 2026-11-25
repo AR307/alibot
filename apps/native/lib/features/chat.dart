@@ -387,6 +387,7 @@ class _ChatPageState extends State<ChatPage>
                   Padding(
                     padding: const EdgeInsets.only(right: 2),
                     child: CatAvatar(
+                      imageId: avatar['imageId'] as String?,
                       color: '${avatar['color']}',
                       shape: '${avatar['shape']}',
                       size: 20,

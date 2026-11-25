@@ -65,6 +65,7 @@ dependencies:
   flutter_inappwebview: 6.1.5
   flutter_inappwebview_platform_interface: 1.3.0+1
   archive: ^4.5.2
+  image: 4.12.0
   quds_office_editor:
     path: ../../third_party/quds_office_editor
 

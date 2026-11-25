@@ -15,6 +15,7 @@ import 'platform/notifications.dart';
 import 'ui/design.dart';
 import 'ui/connection_notice.dart';
 import 'ui/foreground_notice.dart';
+import 'ui/avatar_image.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -124,23 +125,27 @@ class _NekodotAppState extends State<NekodotApp> with WidgetsBindingObserver {
         value: Theme.of(context).appBarTheme.systemOverlayStyle!,
         child: LoadingTextScope(
           label: widget.client.tr('加载中…', 'Loading…'),
-          child: ContentRefreshScope(
-            notifier: widget.client.contentRefresh,
-            child: ConnectionNotice(
-              client: widget.client,
-              child: DesktopHost.supported
-                  ? WindowChrome(
-                      child: ForegroundNotice(
-                        client: widget.client,
-                        child: child!,
+          child: AvatarScope(
+            store: widget.client.avatars,
+            owner: widget.client.avatars.owner,
+            child: ContentRefreshScope(
+              notifier: widget.client.contentRefresh,
+              child: ConnectionNotice(
+                client: widget.client,
+                child: DesktopHost.supported
+                    ? WindowChrome(
+                        child: ForegroundNotice(
+                          client: widget.client,
+                          child: child!,
+                        ),
+                      )
+                    : Ambient(
+                        child: ForegroundNotice(
+                          client: widget.client,
+                          child: child!,
+                        ),
                       ),
-                    )
-                  : Ambient(
-                      child: ForegroundNotice(
-                        client: widget.client,
-                        child: child!,
-                      ),
-                    ),
+              ),
             ),
           ),
         ),

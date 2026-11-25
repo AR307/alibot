@@ -20,6 +20,7 @@ import 'delivery_queue.dart';
 import 'read_positions.dart';
 import 'spaces.dart';
 import 'sandboxes.dart';
+import 'avatars.dart';
 part 'content_state.dart';
 
 class NekodotClient extends ChangeNotifier {
@@ -35,6 +36,7 @@ class NekodotClient extends ChangeNotifier {
   late final deliveries = DeliveryQueue(this);
   late final spaces = SpaceStore(this);
   late final sandboxes = SandboxStore(account);
+  late final avatars = AvatarStore(account);
   final contentRefresh = ValueNotifier<int>(0);
   final reading = ReadPositions();
   late final RelayTransport connection;

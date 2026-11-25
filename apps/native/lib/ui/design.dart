@@ -16,6 +16,7 @@ import 'shining_text.dart';
 import 'connection_notice.dart';
 
 import 'master_detail.dart';
+import 'avatar_image.dart';
 
 export 'entry_motion.dart';
 export 'grow.dart';
@@ -750,12 +751,16 @@ MarkdownStyleSheet markdownStyle(BuildContext context, {Color? color}) {
 /// While working its ears move and its eyes scan; idle, it blinks now and then.
 class CatAvatar extends StatefulWidget {
   final String? color;
+  final String? imageId;
+  final Uint8List? imageBytes;
   final String shape;
   final double size;
   final bool working, twitch;
   const CatAvatar({
     super.key,
     this.color,
+    this.imageId,
+    this.imageBytes,
     this.shape = 'dot',
     this.size = 32,
     this.working = false,
@@ -767,7 +772,9 @@ class CatAvatar extends StatefulWidget {
     this.size = 32,
     this.working = false,
     this.twitch = false,
-  }) : color = '${bot['avatar']['color']}',
+  }) : imageId = bot['avatar']['imageId'] as String?,
+       imageBytes = null,
+       color = '${bot['avatar']['color']}',
        shape = '${bot['avatar']['shape']}';
   @override
   State<CatAvatar> createState() => _CatAvatarState();
@@ -790,6 +797,14 @@ class _CatAvatarState extends State<CatAvatar> with TickerProviderStateMixin {
   Timer? nextBlink;
 
   void sync() {
+    if (widget.imageId != null || widget.imageBytes != null) {
+      motion.stop();
+      blink.stop();
+      twitch.stop();
+      nextBlink?.cancel();
+      nextBlink = null;
+      return;
+    }
     final still = MediaQuery.disableAnimationsOf(context);
     if (widget.working && !still) {
       if (!motion.isAnimating) motion.repeat();
@@ -824,7 +839,12 @@ class _CatAvatarState extends State<CatAvatar> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(CatAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.working != widget.working) sync();
+    if (oldWidget.working != widget.working ||
+        oldWidget.imageId != widget.imageId ||
+        oldWidget.imageBytes != widget.imageBytes) {
+      sync();
+    }
+    if (widget.imageId != null || widget.imageBytes != null) return;
     if (!widget.twitch || widget.working) {
       twitch.stop();
       twitch.value = 0;
@@ -848,6 +868,13 @@ class _CatAvatarState extends State<CatAvatar> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.imageId != null || widget.imageBytes != null) {
+      return AvatarImage(
+        imageId: widget.imageId,
+        bytes: widget.imageBytes,
+        size: widget.size,
+      );
+    }
     final tone = context.tone;
     final color = widget.color;
     final body = color == null ? tone.ink : hexColor(color);
@@ -1071,6 +1098,7 @@ class GroupAvatar extends StatelessWidget {
                 left: index == 0 ? 0 : size - small,
                 top: index == 0 ? 0 : size - small,
                 child: CatAvatar(
+                  imageId: avatar['imageId'] as String?,
                   color: '${avatar['color']}',
                   shape: '${avatar['shape']}',
                   size: small,

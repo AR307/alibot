@@ -607,6 +607,8 @@ class _FlowRow extends StatelessWidget {
       _ => null,
     };
     final ink = color;
+    final imageAvatar =
+        step.kind == 'bot' && bot?['avatar']?['imageId'] != null;
     return Semantics(
       label: '$label, ${_text(step.state, zh)}',
       expanded: step.kind == 'plan' ? expanded : null,
@@ -630,28 +632,32 @@ class _FlowRow extends StatelessWidget {
                       child: Container(
                         width: _nodeExtent,
                         height: _nodeExtent,
-                        decoration: ShapeDecoration(
-                          color: tone.base,
-                          shadows: running
-                              ? [
-                                  BoxShadow(
-                                    color: color.withValues(
-                                      alpha: .08 + .1 * pulse,
-                                    ),
-                                    blurRadius: 8,
+                        decoration: imageAvatar
+                            ? null
+                            : ShapeDecoration(
+                                color: tone.base,
+                                shadows: running
+                                    ? [
+                                        BoxShadow(
+                                          color: color.withValues(
+                                            alpha: .08 + .1 * pulse,
+                                          ),
+                                          blurRadius: 8,
+                                        ),
+                                      ]
+                                    : [],
+                                shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(Tone.r8),
+                                  side: BorderSide(
+                                    color: active
+                                        ? color.withValues(
+                                            alpha: .65 + .35 * pulse,
+                                          )
+                                        : tone.line,
+                                    width: active ? 1.5 : 1,
                                   ),
-                                ]
-                              : [],
-                          shape: RoundedSuperellipseBorder(
-                            borderRadius: BorderRadius.circular(Tone.r8),
-                            side: BorderSide(
-                              color: active
-                                  ? color.withValues(alpha: .65 + .35 * pulse)
-                                  : tone.line,
-                              width: active ? 1.5 : 1,
-                            ),
-                          ),
-                        ),
+                                ),
+                              ),
                         child: Center(
                           child: step.kind == 'bot' && bot != null
                               ? MediaQuery(
