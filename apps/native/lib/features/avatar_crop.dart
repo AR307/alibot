@@ -152,7 +152,7 @@ class _AvatarCropState extends State<AvatarCrop> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = AvatarCopy.imageError;
+          error = widget.tr(AvatarCopy.imageError.$1, AvatarCopy.imageError.$2);
         });
       }
     }
@@ -168,7 +168,7 @@ class _AvatarCropState extends State<AvatarCrop> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       automaticallyImplyLeading: false,
-      title: const Text(AvatarCopy.crop),
+      title: Text(widget.tr(AvatarCopy.crop.$1, AvatarCopy.crop.$2)),
       leading: IconButton(
         onPressed: busy ? null : () => Navigator.pop(context),
         tooltip: widget.tr('取消', 'Cancel'),
@@ -226,7 +226,7 @@ class _AvatarCropState extends State<AvatarCrop> {
             ),
             const SizedBox(height: 16),
             Semantics(
-              label: AvatarCopy.zoom,
+              label: widget.tr(AvatarCopy.zoom.$1, AvatarCopy.zoom.$2),
               child: Slider(
                 key: const ValueKey('avatar-zoom'),
                 value: zoom,

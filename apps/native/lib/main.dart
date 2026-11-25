@@ -128,6 +128,7 @@ class _NekodotAppState extends State<NekodotApp> with WidgetsBindingObserver {
           child: AvatarScope(
             store: widget.client.avatars,
             owner: widget.client.avatars.owner,
+            zh: widget.client.zh,
             child: ContentRefreshScope(
               notifier: widget.client.contentRefresh,
               child: ConnectionNotice(

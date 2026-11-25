@@ -13,6 +13,39 @@ import 'model_selection.dart';
 import 'avatar_crop.dart';
 import '../ui/avatar_image.dart';
 
+class _AvatarAddPainter extends CustomPainter {
+  final Color color;
+  const _AvatarAddPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    final circle = (Offset.zero & size).deflate(1);
+    const segment = math.pi * 2 / 14;
+    for (var i = 0; i < 14; i++) {
+      canvas.drawArc(circle, i * segment, segment * .52, false, paint);
+    }
+    paint.strokeWidth = 2;
+    canvas.drawLine(
+      Offset(size.width * .32, size.height / 2),
+      Offset(size.width * .68, size.height / 2),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width / 2, size.height * .32),
+      Offset(size.width / 2, size.height * .68),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AvatarAddPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 class BotEditor extends StatefulWidget {
   final NekodotClient client;
   final bool group;
@@ -116,7 +149,12 @@ class _BotEditorState extends State<BotEditor> {
         error = '';
       });
     } catch (_) {
-      if (mounted) setState(() => error = AvatarCopy.imageError);
+      if (mounted) {
+        setState(
+          () =>
+              error = c.tr(AvatarCopy.imageError.$1, AvatarCopy.imageError.$2),
+        );
+      }
     }
   }
 
@@ -163,7 +201,9 @@ class _BotEditorState extends State<BotEditor> {
             await c.avatars.upload(avatarImageId!, avatarBytes!);
             avatarUploaded = true;
           } catch (_) {
-            throw RelayError(AvatarCopy.saveError);
+            throw RelayError(
+              c.tr(AvatarCopy.saveError.$1, AvatarCopy.saveError.$2),
+            );
           }
         }
         if (existing == null) {
@@ -446,89 +486,122 @@ class _BotEditorState extends State<BotEditor> {
                             ? Alignment.centerLeft
                             : Alignment.center,
                         child: SizedBox(
-                          width: tone.glass ? 52 * 4 + 3 * 3 : null,
-                          child: Wrap(
-                            alignment: beside
-                                ? WrapAlignment.start
-                                : WrapAlignment.center,
-                            spacing: 3,
-                            runSpacing: 3,
-                            children: [
-                              for (final value in avatarShapes)
-                                Tooltip(
-                                  message: switch (value) {
-                                    'dot' => c.tr('猫', 'Cat'),
-                                    'bear' => c.tr('熊', 'Bear'),
-                                    'bunny' => c.tr('兔', 'Bunny'),
-                                    'puppy' => c.tr('狗', 'Puppy'),
-                                    'mochi' => c.tr('团子', 'Mochi'),
-                                    'flower' => c.tr('花', 'Flower'),
-                                    'ghost' => c.tr('幽灵', 'Ghost'),
-                                    _ => c.tr('机器人', 'Robot'),
-                                  },
-                                  child: InkResponse(
-                                    radius: 30,
-                                    onTap: busy
-                                        ? null
-                                        : () => setState(() {
-                                            shape = value;
-                                            avatarImageId = null;
-                                            avatarBytes = null;
-                                            avatarUploaded = true;
-                                          }),
-                                    child: Semantics(
-                                      button: true,
-                                      selected:
-                                          avatarImageId == null &&
-                                          value == shape,
-                                      child: AnimatedContainer(
-                                        duration:
-                                            MediaQuery.disableAnimationsOf(
-                                              context,
-                                            )
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 160),
-                                        width: tone.glass ? 52 : 44,
-                                        height: tone.glass ? 52 : 44,
-                                        padding: const EdgeInsets.all(7),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color:
-                                                avatarImageId == null &&
-                                                    value == shape
-                                                ? tone.ink
-                                                : Colors.transparent,
-                                            width: 1.5,
+                          height: tone.glass ? 52 : 44,
+                          child: SingleChildScrollView(
+                            key: const ValueKey('avatar-options'),
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 3,
+                              children: [
+                                for (final value in avatarShapes)
+                                  Tooltip(
+                                    message: switch (value) {
+                                      'dot' => c.tr('猫', 'Cat'),
+                                      'bear' => c.tr('熊', 'Bear'),
+                                      'bunny' => c.tr('兔', 'Bunny'),
+                                      'puppy' => c.tr('狗', 'Puppy'),
+                                      'mochi' => c.tr('团子', 'Mochi'),
+                                      'flower' => c.tr('花', 'Flower'),
+                                      'ghost' => c.tr('幽灵', 'Ghost'),
+                                      _ => c.tr('机器人', 'Robot'),
+                                    },
+                                    child: InkResponse(
+                                      key: ValueKey('avatar-shape-$value'),
+                                      radius: 30,
+                                      onTap: busy
+                                          ? null
+                                          : () => setState(() {
+                                              shape = value;
+                                              avatarImageId = null;
+                                              avatarBytes = null;
+                                              avatarUploaded = true;
+                                            }),
+                                      child: Semantics(
+                                        button: true,
+                                        selected:
+                                            avatarImageId == null &&
+                                            value == shape,
+                                        child: AnimatedContainer(
+                                          duration:
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              )
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 160,
+                                                ),
+                                          width: tone.glass ? 52 : 44,
+                                          height: tone.glass ? 52 : 44,
+                                          padding: const EdgeInsets.all(7),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color:
+                                                  avatarImageId == null &&
+                                                      value == shape
+                                                  ? tone.ink
+                                                  : Colors.transparent,
+                                              width: 1.5,
+                                            ),
                                           ),
-                                        ),
-                                        child: CatAvatar(
-                                          color: color,
-                                          shape: value,
+                                          child: CatAvatar(
+                                            color: color,
+                                            shape: value,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
+                                IconButton(
+                                  key: const ValueKey('avatar-upload'),
+                                  tooltip: c.tr(
+                                    AvatarCopy.upload.$1,
+                                    AvatarCopy.upload.$2,
+                                  ),
+                                  onPressed: busy ? null : chooseAvatar,
+                                  constraints: BoxConstraints.tightFor(
+                                    width: tone.glass ? 52 : 44,
+                                    height: tone.glass ? 52 : 44,
+                                  ),
+                                  padding: const EdgeInsets.all(7),
+                                  style: ButtonStyle(
+                                    backgroundColor:
+                                        const WidgetStatePropertyAll(
+                                          Colors.transparent,
+                                        ),
+                                    overlayColor: const WidgetStatePropertyAll(
+                                      Colors.transparent,
+                                    ),
+                                    foregroundColor:
+                                        WidgetStateProperty.resolveWith(
+                                          (states) =>
+                                              states.contains(
+                                                WidgetState.disabled,
+                                              )
+                                              ? tone.ink3
+                                              : states.contains(
+                                                      WidgetState.hovered,
+                                                    ) ||
+                                                    states.contains(
+                                                      WidgetState.focused,
+                                                    )
+                                              ? tone.ink
+                                              : tone.ink2,
+                                        ),
+                                  ),
+                                  icon: Builder(
+                                    builder: (context) => CustomPaint(
+                                      size: Size.square(tone.glass ? 38 : 30),
+                                      painter: _AvatarAddPainter(
+                                        IconTheme.of(context).color!,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                      Align(
-                        alignment: beside
-                            ? Alignment.centerLeft
-                            : Alignment.center,
-                        child: TextButton.icon(
-                          key: const ValueKey('avatar-upload'),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: busy ? null : chooseAvatar,
-                          icon: const Icon(
-                            Icons.add_photo_alternate_outlined,
-                            size: 20,
-                          ),
-                          label: const Text(AvatarCopy.upload),
                         ),
                       ),
                       if (avatarImageId == null) ...[
