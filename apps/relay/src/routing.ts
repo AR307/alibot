@@ -28,6 +28,7 @@ import { HttpFault, pairingCode } from './auth';
 import { AccountUserMemory } from './user-memory';
 import { AccountUsage } from './usage';
 import { AccountConnectors, connectorFault } from './connectors/service';
+import type { AccountAvatars } from './avatars';
 
 const frame = (type: Envelope['type'], payload: unknown, nodeId?: string): Envelope => ({
   v: 1,
@@ -52,6 +53,7 @@ export function registerRouting(
   latestRelease: () => Promise<NodeRelease | undefined>,
   publicUrl: string,
   connectors: AccountConnectors,
+  avatars: AccountAvatars,
 ) {
   const wss = new WebSocketServer({ noServer: true });
   const userMemory = new AccountUserMemory(database);
@@ -195,9 +197,20 @@ export function registerRouting(
         }
         if (client && envelope.type === 'rpc.req') {
           const nodeId = envelope.nodeId!;
+          const input = envelope.payload as {
+            method?: string;
+            params?: { avatar?: { imageId?: string } };
+          };
+          const imageId = input.params?.avatar?.imageId;
           let error: { code: string; message: string } | undefined;
           if (!database.owns(client.userId, nodeId))
             error = { code: 'forbidden', message: 'Node is not yours' };
+          else if (
+            (input.method === 'bots.create' || input.method === 'bots.update') &&
+            imageId &&
+            !avatars.owns(client.userId, imageId)
+          )
+            error = { code: 'invalid_params', message: 'Avatar not found' };
           else if (!nodes.has(nodeId)) error = { code: 'unavailable', message: 'Node is offline' };
           else if (pending.has(envelope.id))
             error = { code: 'conflict', message: 'Request already pending' };

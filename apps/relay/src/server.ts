@@ -13,6 +13,7 @@ import type { SmtpConfiguration } from './email';
 import { registerReleases, relayRelease } from './releases';
 import { AccountConnectors } from './connectors/service';
 import { ComposioConnectorProvider } from './connectors/composio';
+import { AccountAvatars } from './avatars';
 
 export interface RelayOptions {
   dataDir: string;
@@ -34,6 +35,7 @@ export async function createRelay(options: RelayOptions) {
     logger: options.logger ? { redact: ['req.headers.authorization'] } : false,
   });
   const database = new RelayDatabase(options.dataDir);
+  const avatars = new AccountAvatars(database);
   const connectors = new AccountConnectors(
     database,
     options.composioApiKey ? new ComposioConnectorProvider(options.composioApiKey) : undefined,
@@ -77,10 +79,12 @@ export async function createRelay(options: RelayOptions) {
         : Promise.resolve(undefined),
     options.publicUrl,
     connectors,
+    avatars,
   );
   const tunnels = registerTunnels(app, database, auth.authenticate, routing);
   routing.usage.register(app, auth.authenticate, routing);
   connectors.register(app, auth.authenticate);
+  avatars.register(app, auth.authenticate);
   routing.routines.register(app, routing.deliverRoutine);
   registerFileTransfer(app, auth.authenticate, routing.transfer, (userId, nodeId) =>
     database.owns(userId, nodeId),

@@ -21,6 +21,7 @@ export const avatarShapes = [
 export const avatarSchema = z.strictObject({
   shape: z.enum(avatarShapes),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  imageId: z.uuid().optional(),
 });
 export const botFields = {
   displayName: z.string().trim().min(1),
