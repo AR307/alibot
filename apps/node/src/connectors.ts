@@ -108,7 +108,7 @@ export class NodeConnectors {
       this.continuing.has(row.requestId)
     )
       return;
-    if (this.db.bot(row.botId)?.archived) {
+    if (this.db.bot(row.botId)?.archived !== false) {
       row.stopped = true;
       this.persist(row);
       return;

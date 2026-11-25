@@ -181,6 +181,7 @@ export class RecycleBin {
           .run(c.conversationId);
         this.db.db.prepare('DELETE FROM dot_tasks WHERE conversation_id=?').run(c.conversationId);
         this.db.db.prepare('DELETE FROM messages WHERE conversation_id=?').run(c.conversationId);
+        this.db.db.prepare('DELETE FROM runs WHERE conversation_id=?').run(c.conversationId);
         this.db.db
           .prepare('DELETE FROM conversations WHERE conversation_id=?')
           .run(c.conversationId);
@@ -190,9 +191,20 @@ export class RecycleBin {
         this.db.db
           .prepare("DELETE FROM settings WHERE json_extract(value,'$.conversationId')=?")
           .run(c.conversationId);
+        this.db.db
+          .prepare("DELETE FROM notification_outbox WHERE json_extract(data,'$.conversationId')=?")
+          .run(c.conversationId);
+        this.db.deleteSetting('dot-session:' + c.conversationId);
       }
+      for (const session of this.db.hermesSessions().filter((s) => s.botId === id))
+        this.db.deleteSetting('native-events:' + session.storedSessionId);
       for (const table of ['secret_requests', 'bot_credentials', 'hermes_sessions'])
         this.db.db.prepare(`DELETE FROM ${table} WHERE bot_id=?`).run(id);
+      this.db.db
+        .prepare("DELETE FROM connector_requests WHERE json_extract(data,'$.botId')=?")
+        .run(id);
+      for (const prefix of ['routine-schedules:', 'workplace:', 'usage-cursor:'])
+        this.db.deleteSetting(prefix + id);
       for (const table of ['space_records', 'space_mutations', 'space_publications'])
         this.db.db
           .prepare(
