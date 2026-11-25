@@ -105,6 +105,7 @@ class _ExtensionsBodyState extends State<ExtensionsBody> {
         );
         return PluginCatalog(
           scroll: scroll,
+          backToTopLabel: c.tr('回到顶部', 'Back to top'),
           count: entries.length,
           loading: snapshot.connectionState == ConnectionState.waiting,
           search: TextField(
@@ -136,49 +137,21 @@ class _ExtensionsBodyState extends State<ExtensionsBody> {
                     },
             ),
           ],
-          filters: Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Segment<bool>(
-                value: installedOnly,
-                options: {
-                  false: Text(c.tr('全部', 'All')),
-                  true: Text(c.tr('已安装', 'Installed')),
-                },
-                onChanged: (value) => setState(() => installedOnly = value),
-              ),
-              ActionMenu<String>(
-                tooltip: c.tr('全部', 'All'),
-                items: [
-                  for (final value in ['', ...categories])
-                    MenuAction(
-                      value: value,
-                      label: value.isEmpty ? c.tr('全部', 'All') : value,
-                      selected: category == value,
-                    ),
-                ],
-                onSelected: (value) => setState(() => category = value),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(category.isEmpty ? c.tr('全部', 'All') : category),
-                        const SizedBox(width: 8),
-                        const Icon(Symbols.expand_more, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          filters: PluginCatalogFilters(
+            keyPrefix: 'extension-$kind',
+            selectedOnly: installedOnly,
+            allLabel: c.tr('全部', 'All'),
+            selectedLabel: c.tr('已安装', 'Installed'),
+            category: category,
+            categories: {for (final value in categories) value: value},
+            onSelectedOnly: (value) {
+              scroll.jumpTo(0);
+              setState(() => installedOnly = value);
+            },
+            onCategory: (value) {
+              scroll.jumpTo(0);
+              setState(() => category = value);
+            },
           ),
           notice: snapshot.hasError
               ? ErrorNotice(

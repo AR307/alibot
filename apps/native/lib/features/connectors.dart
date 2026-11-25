@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../data/client.dart';
 import '../data/json.dart';
@@ -26,7 +27,7 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
   StreamSubscription<Json>? changes;
   Timer? debounce;
   String? cursor, error, category;
-  bool loading = true, more = false;
+  bool loading = true, more = false, connectedOnly = false;
   int revision = 0;
   NekodotClient get c => widget.client;
 
@@ -34,6 +35,7 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    scroll.addListener(loadMore);
     changes = c.connectorChanges.stream.listen((_) => unawaited(accounts()));
     unawaited(load());
   }
@@ -68,6 +70,7 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
   }
 
   Future<void> load({bool next = false, bool refresh = false}) async {
+    if (next && (loading || more || cursor == null)) return;
     final generation = ++revision;
     final query = search.text.trim();
     final selected = category;
@@ -77,11 +80,15 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
         more = true;
       } else {
         loading = true;
+        more = false;
         services = [];
         cursor = null;
       }
     });
-    if (!next) await accounts(refresh: refresh);
+    if (!next) {
+      await accounts(refresh: refresh);
+      if (!mounted || generation != revision) return;
+    }
     try {
       final page = await c.account.request(
         '/connectors/catalog',
@@ -112,7 +119,26 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
           loading = false;
           more = false;
         });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              !connectedOnly &&
+              error == null &&
+              scroll.hasClients &&
+              scroll.position.maxScrollExtent == 0) {
+            unawaited(load(next: true));
+          }
+        });
       }
+    }
+  }
+
+  void loadMore() {
+    if (!connectedOnly &&
+        error == null &&
+        debounce?.isActive != true &&
+        scroll.position.userScrollDirection == ScrollDirection.reverse &&
+        scroll.position.extentAfter <= 96) {
+      unawaited(load(next: true));
     }
   }
 
@@ -136,12 +162,27 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
     final query = search.text.trim();
     // Include the user's services even when they are not on the first catalog page.
     // Only service summaries live here; individual accounts belong to the detail.
-    final entries = <String, Json>{
-      if (category == null && query.isEmpty)
-        for (final row in connections)
-          '${row['service']['serviceId']}': object(row['service']),
-      for (final service in services) '${service['serviceId']}': service,
-    }.values.toList();
+    final linkedServices = connections
+        .where((row) => row['status'] == 'active')
+        .map((row) => '${row['service']['serviceId']}')
+        .toSet();
+    final entries =
+        <String, Json>{
+          if (connectedOnly || (category == null && query.isEmpty))
+            for (final row in connections)
+              '${row['service']['serviceId']}': object(row['service']),
+          if (!connectedOnly)
+            for (final service in services) '${service['serviceId']}': service,
+        }.values.where((service) {
+          if (!connectedOnly) return true;
+          return linkedServices.contains(service['serviceId']) &&
+              '${service['name']} ${service['description'] ?? ''}'
+                  .toLowerCase()
+                  .contains(query.toLowerCase()) &&
+              (category == null ||
+                  objects(service['categories'])
+                      .any((item) => item['categoryId'] == category));
+        }).toList();
     final filters = {
       '': c.tr('全部', 'All'),
       ...Map.fromEntries(
@@ -151,6 +192,7 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
 
     return PluginCatalog(
       scroll: scroll,
+      backToTopLabel: c.tr('回到顶部', 'Back to top'),
       loading: loading,
       count: entries.length,
       search: TextField(
@@ -163,6 +205,11 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
         onChanged: (_) {
           debounce?.cancel();
           category = null;
+          if (scroll.hasClients) scroll.jumpTo(0);
+          if (connectedOnly) {
+            setState(() {});
+            return;
+          }
           debounce = Timer(
             const Duration(milliseconds: 250),
             () => unawaited(load()),
@@ -176,45 +223,28 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
           onPressed: loading ? null : () => load(refresh: true),
         ),
       ],
-      filters: Align(
-        alignment: Alignment.centerLeft,
-        child: ActionMenu<String>(
-          key: const ValueKey('connector-category-menu'),
-          tooltip: c.tr('可连接服务', 'Available services'),
-          items: [
-            for (final entry in filters.entries)
-              MenuAction(
-                key: ValueKey(
-                  'connector-category-${entry.key.isEmpty ? 'all' : entry.key}',
-                ),
-                value: entry.key,
-                label: entry.value,
-                selected: (category ?? '') == entry.key,
-              ),
-          ],
-          onSelected: (value) => select(value.isEmpty ? null : value),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: tone.glass ? 48 : 36),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      filters[category ?? '']!,
-                      style: text.titleSmall,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Symbols.expand_more, size: 18),
-                ],
-              ),
-            ),
-          ),
-        ),
+      filters: PluginCatalogFilters(
+        keyPrefix: 'connector',
+        selectedOnly: connectedOnly,
+        allLabel: c.tr('全部', 'All'),
+        selectedLabel: c.tr('已连接', 'Connected'),
+        category: category ?? '',
+        categories: filters,
+        onSelectedOnly: (value) {
+          debounce?.cancel();
+          scroll.jumpTo(0);
+          setState(() => connectedOnly = value);
+          if (!value) unawaited(load());
+        },
+        onCategory: (value) {
+          if (connectedOnly) {
+            setState(() => category = value.isEmpty ? null : value);
+          } else {
+            select(value.isEmpty ? null : value);
+          }
+        },
       ),
-      notice: error == null
+      notice: error == null || (cursor != null && !connectedOnly)
           ? null
           : ErrorNotice(
               error!,
@@ -272,20 +302,27 @@ class _ConnectorsBodyState extends State<ConnectorsBody>
               : null,
         );
       },
-      footer: !loading && cursor != null
+      footer:
+          !connectedOnly &&
+              !loading &&
+              cursor != null &&
+              (more || error != null)
           ? Padding(
               padding: const EdgeInsets.all(16),
               child: Center(
-                child: TextButton(
-                  onPressed: more ? null : () => load(next: true),
-                  child: more
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(c.tr('加载更多', 'Load more')),
-                ),
+                child: more
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : ErrorNotice(
+                        error!,
+                        action: TextButton(
+                          onPressed: () => load(next: true),
+                          child: Text(c.tr('重试', 'Retry')),
+                        ),
+                      ),
               ),
             )
           : null,
