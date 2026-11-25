@@ -64,7 +64,9 @@ class AvatarImage extends StatelessWidget {
             : scope == null
             ? _failure(context)
             : FutureBuilder<Uint8List>(
-                key: ValueKey('${scope.owner}/$imageId'),
+                key: ValueKey(
+                  '${scope.store.account.origin}/${scope.owner}/$imageId',
+                ),
                 future: scope.store.read(imageId!),
                 builder: (context, snapshot) => snapshot.hasData
                     ? _image(context, snapshot.data!)
