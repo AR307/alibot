@@ -592,7 +592,7 @@ void main() {
       note('compactRestored', restored);
       expect(restored!.values.every((v) => v == before), isTrue);
       // The Bot made for this check is not one of the user's.
-      await client.rpc('bots.archive', {'botId': madeId});
+      await client.rpc('bots.delete', {'botId': madeId});
       await expectLater(
         client.rpc('hermes.settings.set', {
           'botId': botId,
