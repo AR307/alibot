@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../data/client.dart';
+import '../data/sandbox/aliyun.dart';
 import '../data/sandbox/host.dart';
 import '../data/sandboxes.dart';
 import '../ui/design.dart';
 
-/// The two providers, as people know them.
-String sandboxProviderName(String provider) =>
-    provider == 'vercel' ? 'Vercel Sandbox' : 'Daytona';
+/// The providers, as people know them.
+String sandboxProviderName(String provider) => switch (provider) {
+  'vercel' => 'Vercel Sandbox',
+  'daytona' => 'Daytona',
+  _ => 'Agent Sandbox',
+};
 
 /// Puts a new computer into a cloud sandbox made with the user's own account:
 /// the form, then creating, installing and connecting. One step of adding a
@@ -29,13 +33,9 @@ class SandboxSetupPage extends StatefulWidget {
 
 class _SandboxSetupPageState extends State<SandboxSetupPage> {
   NekodotClient get c => widget.client;
-  String provider = 'daytona', plan = 'pro';
-  SandboxSize size = SandboxSize.standard;
-  final apiKey = TextEditingController(),
-      token = TextEditingController(),
-      team = TextEditingController(),
-      project = TextEditingController(),
-      name = TextEditingController();
+  final provider = 'aliyun';
+  String region = AliyunSandboxHost.regions.first;
+  final apiKey = TextEditingController(), name = TextEditingController();
   String invalid = '';
   SandboxInstall? install;
 
@@ -43,7 +43,7 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
   void dispose() {
     install?.stop();
     install?.removeListener(_changed);
-    for (final field in [apiKey, token, team, project, name]) {
+    for (final field in [apiKey, name]) {
       field.dispose();
     }
     super.dispose();
@@ -62,22 +62,9 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
     }
   }
 
-  Map<String, String>? credentials() => switch (provider) {
-    'daytona' when apiKey.text.trim().isNotEmpty => {
-      'apiKey': apiKey.text.trim(),
-    },
-    'vercel'
-        when token.text.trim().isNotEmpty &&
-            team.text.trim().isNotEmpty &&
-            project.text.trim().isNotEmpty =>
-      {
-        'token': token.text.trim(),
-        'teamId': team.text.trim(),
-        'projectId': project.text.trim(),
-        'sessionMinutes': plan == 'pro' ? '1440' : '45',
-      },
-    _ => null,
-  };
+  Map<String, String>? credentials() => apiKey.text.trim().isEmpty
+      ? null
+      : {'apiKey': apiKey.text.trim(), 'region': region};
 
   void start() {
     final given = credentials();
@@ -101,7 +88,7 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
       install = next;
     });
     widget.onStage(1);
-    next.run(name: computer, size: size, credentials: given);
+    next.run(name: computer, size: SandboxSize.standard, credentials: given);
   }
 
   /// Back to the form; a sandbox that was made is deleted first.
@@ -119,10 +106,6 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
   }
 
   String failure(String error) => switch (error) {
-    'daytona_network' => c.tr(
-      '这个 Daytona 账号的沙箱连不上 nekodot：Tier 1 和 Tier 2 只能访问白名单上的网站，需要 Tier 3。',
-      'This Daytona account’s sandboxes cannot reach nekodot: Tier 1 and 2 only reach allow-listed sites. Tier 3 is needed.',
-    ),
     'unauthorized' => c.tr(
       '密钥无效或没有权限',
       'The key is invalid or not allowed to do this',
@@ -137,6 +120,15 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
     ),
     'stopped' => c.tr('已停止', 'Stopped'),
     _ => error,
+  };
+
+  String regionName(String region) => switch (region) {
+    'cn-hangzhou' => c.tr('杭州', 'Hangzhou'),
+    'cn-shanghai' => c.tr('上海', 'Shanghai'),
+    'cn-beijing' => c.tr('北京', 'Beijing'),
+    'cn-shenzhen' => c.tr('深圳', 'Shenzhen'),
+    'cn-hongkong' => c.tr('香港', 'Hong Kong'),
+    _ => region,
   };
 
   Widget field(
@@ -174,68 +166,19 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
       children: [
         Text(c.tr('沙箱账号', 'Sandbox account'), style: text.titleLarge),
         const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Segment<String>(
-            key: const ValueKey('sandbox-provider'),
-            value: provider,
-            options: const {
-              'daytona': Text('Daytona'),
-              'vercel': Text('Vercel Sandbox'),
-            },
-            onChanged: (value) => setState(() => provider = value),
-          ),
-        ),
-        const SizedBox(height: 20),
-        if (provider == 'daytona')
-          field('API Key', apiKey, key: 'sandbox-daytona-key', secret: true)
-        else ...[
-          field(
-            'Access Token',
-            token,
-            key: 'sandbox-vercel-token',
-            secret: true,
-          ),
-          field('Team ID', team, key: 'sandbox-vercel-team', hint: 'team_…'),
-          field(
-            'Project ID',
-            project,
-            key: 'sandbox-vercel-project',
-            hint: 'prj_…',
-          ),
-          Text(c.tr('套餐', 'Plan'), style: text.labelLarge),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Segment<String>(
-              key: const ValueKey('sandbox-vercel-plan'),
-              value: plan,
-              options: {
-                'pro': Text(c.tr('Pro（24 小时）', 'Pro (24 h)')),
-                'hobby': Text(c.tr('Hobby（45 分钟）', 'Hobby (45 min)')),
-              },
-              onChanged: (value) => setState(() => plan = value),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        Text(c.tr('规格', 'Size'), style: text.labelLarge),
+        field('API Key', apiKey, key: 'sandbox-aliyun-key', secret: true),
+        Text(c.tr('地域', 'Region'), style: text.labelLarge),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: Segment<SandboxSize>(
-            key: const ValueKey('sandbox-size'),
-            value: size,
-            options: {
-              for (final option in SandboxSize.values)
-                option: Text(
-                  c.tr(
-                    '${option.cpu} 核 ${option.memoryGb} GB',
-                    '${option.cpu} CPU ${option.memoryGb} GB',
-                  ),
-                ),
-            },
-            onChanged: (value) => setState(() => size = value),
+          child: MenuSelect<String>(
+            key: const ValueKey('sandbox-region'),
+            value: region,
+            options: [
+              for (final option in AliyunSandboxHost.regions)
+                (option, regionName(option)),
+            ],
+            onChanged: (value) => setState(() => region = value),
           ),
         ),
         const SizedBox(height: 16),

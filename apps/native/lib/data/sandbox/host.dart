@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'aliyun.dart';
 import 'daytona.dart';
 import 'vercel.dart';
 
@@ -60,6 +61,12 @@ SandboxHost sandboxHost(
   http.Client? transport,
   Duration poll = const Duration(seconds: 3),
 }) => switch (provider) {
+  'aliyun' => AliyunSandboxHost(
+    apiKey: credentials['apiKey']!,
+    region: credentials['region']!,
+    transport: transport,
+    poll: poll,
+  ),
   'daytona' => DaytonaHost(
     apiKey: credentials['apiKey']!,
     transport: transport,
