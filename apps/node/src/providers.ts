@@ -13,6 +13,7 @@ import { NodeFault } from './fault';
 import { ModelCatalog } from './model-catalog';
 import { customModels } from './provider-models';
 import { installGeminiProvider } from './hermes/provider-plugin';
+import { bailianSearchUrl } from './hermes/search-plugin';
 import {
   defaultSessionReasoning,
   openNativeSession,
@@ -20,6 +21,9 @@ import {
 } from './hermes/session';
 import type { Operations } from './operations';
 import type { NativeAdmission } from './execution/types';
+
+/** Alibaba Cloud Model Studio's OpenAI-compatible endpoint; web search goes with its key. */
+export const bailianBaseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 
 interface NativeEndpoint {
   id: string;
@@ -148,7 +152,30 @@ export class Providers {
       },
     });
     if (previous) await this.reapply(previous.sourceId);
+    if (input.baseUrl === bailianBaseUrl)
+      for (const profile of [
+        'default',
+        ...this.database
+          .bots()
+          .filter((b) => !b.archived)
+          .map((b) => b.botId),
+      ])
+        await this.useSearch(profile);
     return this.source('custom:' + id);
+  }
+
+  /** Web search runs on Model Studio with the key of its source, in every profile. */
+  private async useSearch(profile: string) {
+    const source = (await this.list()).sources.find(
+      (entry) => entry.kind === 'custom' && entry.baseUrl === bailianBaseUrl && entry.ready,
+    );
+    if (!source) return;
+    const entry = (await this.config('default')).providers?.[source.provider];
+    const key = (await this.hermes.environment('default'))[String(entry?.key_env ?? '')];
+    if (!key) return;
+    await this.saveSecret(profile, 'BAILIAN_SEARCH_KEY', key);
+    await this.saveSecret(profile, 'BAILIAN_SEARCH_URL', bailianSearchUrl);
+    await this.saveConfig(profile, { web: { search_backend: 'bailian' } });
   }
 
   /** Profiles hold a copy of their source; a changed source reaches its Bots here, not per run. */
@@ -443,6 +470,7 @@ export class Providers {
   }
 
   async configureBot(bot: Bot) {
+    await this.useSearch(bot.botId);
     // Existing profiles keep their native route until the user explicitly selects a source.
     if (!bot.sourceId) return;
     const source = await this.prepareSource(bot.botId, bot.sourceId);

@@ -15,6 +15,7 @@ import { installUsagePlugin } from './usage-plugin';
 import { installSpacesPlugin } from './spaces-plugin';
 import { installConnectorsPlugin } from './connectors-plugin';
 import { installSandboxPlugin } from './sandbox-plugin';
+import { installSearchPlugin } from './search-plugin';
 
 export interface HermesRuntime {
   start(): Promise<void>;
@@ -228,6 +229,9 @@ export class ManagedHermes implements HermesRuntime {
     const spaceChanged = await installSpacesPlugin(directory);
     const connectorsChanged = await installConnectorsPlugin(directory);
     const sandboxChanged = await installSandboxPlugin(directory);
+    const searchChanged = await installSearchPlugin(directory);
+    // Web search runs on Model Studio only, never on Hermes's free foreign endpoints.
+    document.setIn(['web', 'keyless_fallback'], false);
     const enabled = document.toJS().plugins?.enabled as string[] | undefined;
     // Dots no longer hand work to tasks: the tool that did so is switched off.
     const tasksRemoved = enabled?.includes('nekodot-tasks') ?? false;
@@ -242,6 +246,7 @@ export class ManagedHermes implements HermesRuntime {
           'nekodot-spaces',
           'nekodot-connectors',
           'nekodot-sandbox',
+          'nekodot-search',
         ]),
       ],
     );
@@ -254,7 +259,14 @@ export class ManagedHermes implements HermesRuntime {
     document.setIn(['plugins', 'entries', 'nekodot-sandbox', 'socket'], this.bridge);
     if (document.hasIn(['secrets', 'nekodot'])) document.deleteIn(['secrets', 'nekodot']);
     await writeFile(path, document.toString(), { mode: 0o600 });
-    return usageChanged || tasksRemoved || spaceChanged || connectorsChanged || sandboxChanged;
+    return (
+      usageChanged ||
+      tasksRemoved ||
+      spaceChanged ||
+      connectorsChanged ||
+      sandboxChanged ||
+      searchChanged
+    );
   }
   async configureBot(
     bot: Bot,
