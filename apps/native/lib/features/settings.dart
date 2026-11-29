@@ -494,8 +494,34 @@ class _SourcesPageState extends State<SourcesPage> {
           final custom = objects(data['sources'])
               .where((s) => s['kind'] == 'custom')
               .toList();
+          final bailian = custom
+              .where((s) => s['baseUrl'] == bailianBaseUrl)
+              .firstOrNull;
+          custom.remove(bailian);
           return PageList(
             children: [
+              PanelGroup(
+                children: [
+                  ListTile(
+                    key: const ValueKey('source-bailian'),
+                    selected: MasterDetail.shows(context, 'source:bailian'),
+                    title: Text(widget.client.tr('阿里云百炼', 'Model Studio')),
+                    trailing: StatusDot(on: bailian?['ready'] == true),
+                    onTap: () async {
+                      await pushPage(
+                        context,
+                        CustomSourcePage(
+                          client: widget.client,
+                          source: bailian,
+                          bailian: true,
+                        ),
+                        row: 'source:bailian',
+                      );
+                      reload();
+                    },
+                  ),
+                ],
+              ),
               SectionLabel(widget.client.tr('授权登录', 'Authorized services')),
               PanelGroup(
                 children: [
@@ -575,10 +601,21 @@ class _SourcesPageState extends State<SourcesPage> {
   );
 }
 
+/// Alibaba Cloud Model Studio's OpenAI-compatible endpoint.
+const bailianBaseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+
 class CustomSourcePage extends StatefulWidget {
   final NekodotClient client;
   final Json? source;
-  const CustomSourcePage({super.key, required this.client, this.source});
+
+  /// Model Studio: only its key is asked for.
+  final bool bailian;
+  const CustomSourcePage({
+    super.key,
+    required this.client,
+    this.source,
+    this.bailian = false,
+  });
   @override
   State<CustomSourcePage> createState() => _CustomSourcePageState();
 }
@@ -610,26 +647,31 @@ class _CustomSourcePageState extends State<CustomSourcePage> {
 
   @override
   Widget build(BuildContext context) => AppPage(
-    title: widget.client.tr('自定义 API', 'Custom API'),
+    title: widget.bailian
+        ? widget.client.tr('阿里云百炼', 'Model Studio')
+        : widget.client.tr('自定义 API', 'Custom API'),
     body: PageList(
       children: [
-        LabeledField(
-          label: widget.client.tr('名称', 'Name'),
-          child: TextField(controller: name, decoration: InputDecoration()),
-        ),
-        const SizedBox(height: 10),
-        LabeledField(
-          label: 'API URL',
-          child: TextField(
-            controller: url,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(),
+        if (!widget.bailian) ...[
+          LabeledField(
+            label: widget.client.tr('名称', 'Name'),
+            child: TextField(controller: name, decoration: InputDecoration()),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 10),
+          LabeledField(
+            label: 'API URL',
+            child: TextField(
+              controller: url,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         LabeledField(
           label: 'API KEY',
           child: TextField(
+            key: const ValueKey('source-api-key'),
             controller: key,
             obscureText: true,
             decoration: InputDecoration(
@@ -643,23 +685,25 @@ class _CustomSourcePageState extends State<CustomSourcePage> {
           ),
         ),
         ErrorNotice(error),
-        LabeledField(
-          label: widget.client.tr('接口', 'API'),
-          child: MenuSelect<String>(
-            value: apiMode,
-            options: [
-              ('chat_completions', 'Chat Completions'),
-              ('codex_responses', 'Responses'),
-              ('anthropic_messages', 'Messages'),
-              ('gemini_generate_content', 'Gemini · generateContent'),
-            ],
-            onChanged: busy ? null : (v) => setState(() => apiMode = v),
+        if (!widget.bailian)
+          LabeledField(
+            label: widget.client.tr('接口', 'API'),
+            child: MenuSelect<String>(
+              value: apiMode,
+              options: [
+                ('chat_completions', 'Chat Completions'),
+                ('codex_responses', 'Responses'),
+                ('anthropic_messages', 'Messages'),
+                ('gemini_generate_content', 'Gemini · generateContent'),
+              ],
+              onChanged: busy ? null : (v) => setState(() => apiMode = v),
+            ),
           ),
-        ),
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton(
+            key: const ValueKey('source-save'),
             onPressed: busy
                 ? null
                 : () async {
@@ -668,9 +712,15 @@ class _CustomSourcePageState extends State<CustomSourcePage> {
                       final saved = await widget.client.rpc('providers.set', {
                         'kind': 'custom',
                         if (savedId != null) 'sourceId': savedId,
-                        'name': name.text,
-                        'baseUrl': url.text.trim(),
-                        'apiMode': apiMode,
+                        'name': widget.bailian
+                            ? widget.client.tr('阿里云百炼', 'Model Studio')
+                            : name.text,
+                        'baseUrl': widget.bailian
+                            ? bailianBaseUrl
+                            : url.text.trim(),
+                        'apiMode': widget.bailian
+                            ? 'chat_completions'
+                            : apiMode,
                         if (key.text.isNotEmpty) 'apiKey': key.text,
                       });
                       if (mounted) {
