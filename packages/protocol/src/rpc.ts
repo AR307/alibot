@@ -49,6 +49,17 @@ const userMemoryLimitedViewSchema = userMemoryViewSchema.extend({
   limit: z.number().int().positive(),
 });
 const botTarget = { botId: botSchema.shape.botId };
+/** Where MCP servers are added from: Model Studio's MCP services, or ModelScope's MCP plaza. */
+export const mcpMarketSchema = z.enum(['bailian', 'modelscope']);
+export const mcpMarketServerSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  icon: z.string().optional(),
+  /** It can be added now; otherwise it is first enabled on the market's own page. */
+  ready: z.boolean(),
+  page: z.string().optional(),
+});
 /** Hermes `computer_use` readiness on the computer a desktop-hosted node runs on. */
 export const desktopControlSchema = z.strictObject({
   platformSupported: z.boolean(),
@@ -351,6 +362,36 @@ export const rpcContracts = {
         })
         .refine((v) => Boolean(v.url) !== Boolean(v.command), 'Choose URL or command'),
       bearerToken: z.string().optional(),
+    }),
+    result: nativeRecordSchema,
+  },
+  'mcp.market.list': {
+    params: z.strictObject({ market: mcpMarketSchema, query: z.string().max(100) }),
+    result: z.strictObject({
+      /** What the market needs first: the Model Studio source, its workspace or a ModelScope token. */
+      setup: z.enum(['source', 'workspace', 'token']).optional(),
+      servers: z.array(mcpMarketServerSchema),
+    }),
+  },
+  'mcp.market.configure': {
+    params: z.strictObject({ market: mcpMarketSchema, value: z.string().trim().min(1).max(200) }),
+    result: z.strictObject({ saved: z.literal(true) }),
+  },
+  'mcp.market.detail': {
+    params: z.strictObject({ market: mcpMarketSchema, id: z.string().min(1).max(200) }),
+    result: z.strictObject({
+      /** Environment variables the hosted server asks for. */
+      env: z.array(
+        z.strictObject({ key: z.string(), description: z.string(), required: z.boolean() }),
+      ),
+    }),
+  },
+  'mcp.market.add': {
+    params: z.strictObject({
+      ...botTarget,
+      market: mcpMarketSchema,
+      id: z.string().min(1).max(200),
+      env: z.record(z.string(), z.string()).optional(),
     }),
     result: nativeRecordSchema,
   },

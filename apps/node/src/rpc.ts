@@ -26,8 +26,10 @@ import type { BackgroundJobs } from './jobs';
 import type { ConversationExecution } from './execution/sessions';
 import type { CommandOperations } from './command-operations';
 import type { McpServers } from './mcp';
+import type { McpMarket } from './mcp-market';
 interface RpcFeatures {
   mcp: McpServers;
+  mcpMarket: McpMarket;
   spaces: Spaces;
   jobs: BackgroundJobs;
   secrets: BotSecrets;
@@ -68,6 +70,14 @@ export class NodeRpc {
         return this.features.mcp.toggle(request.params);
       case 'mcp.test':
         return this.features.mcp.test(request.params);
+      case 'mcp.market.list':
+        return this.features.mcpMarket.list(request.params);
+      case 'mcp.market.configure':
+        return this.features.mcpMarket.configure(request.params);
+      case 'mcp.market.detail':
+        return this.features.mcpMarket.detail(request.params);
+      case 'mcp.market.add':
+        return this.features.mcpMarket.add(request.params);
       case 'spaces.list':
         return this.features.spaces.list();
       case 'spaces.get':

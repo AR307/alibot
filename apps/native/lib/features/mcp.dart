@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/json.dart';
 import '../ui/design.dart';
+import 'mcp_market.dart';
 import 'plugin_catalog.dart';
 
 class McpBody extends StatefulWidget {
@@ -367,6 +368,7 @@ class _McpAddPageState extends State<McpAddPage> {
       env = TextEditingController(),
       token = TextEditingController();
   final form = GlobalKey<FormState>();
+  String source = 'bailian';
   bool remote = true, busy = false;
   String error = '';
   NekodotClient get c => widget.client;
@@ -425,118 +427,143 @@ class _McpAddPageState extends State<McpAddPage> {
             ],
           ),
           const SizedBox(height: 24),
-          LabeledField(
-            label: c.tr('名称', 'Name'),
-            child: TextFormField(
-              key: const ValueKey('mcp-name'),
-              controller: name,
-              enabled: !busy,
-              validator: (v) => v!.trim().isEmpty ? c.tr('名称', 'Name') : null,
-            ),
-          ),
-          const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: Segment<bool>(
-              value: remote,
-              options: const {true: Text('HTTP'), false: Text('stdio')},
+            child: Segment<String>(
+              key: const ValueKey('mcp-source'),
+              value: source,
+              options: {
+                'bailian': Text(c.tr('百炼', 'Model Studio')),
+                'modelscope': Text(c.tr('魔搭', 'ModelScope')),
+                'custom': Text(c.tr('自定义', 'Custom')),
+              },
               onChanged: (value) {
-                if (!busy) setState(() => remote = value);
+                if (!busy) setState(() => source = value);
               },
             ),
           ),
-          const SizedBox(height: 16),
-          if (remote) ...[
-            LabeledField(
-              label: c.tr('MCP 地址', 'MCP URL'),
-              child: TextFormField(
-                key: const ValueKey('mcp-url'),
-                controller: address,
-                enabled: !busy,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                validator: (v) {
-                  final uri = Uri.tryParse(v!.trim());
-                  return uri != null &&
-                          ['http', 'https'].contains(uri.scheme) &&
-                          uri.host.isNotEmpty
-                      ? null
-                      : c.tr('MCP 地址', 'MCP URL');
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-            LabeledField(
-              label: 'Bearer token',
-              child: TextField(
-                controller: token,
-                enabled: !busy,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-              ),
-            ),
-          ] else ...[
-            LabeledField(
-              label: c.tr('启动命令', 'Command'),
-              child: TextFormField(
-                controller: command,
-                enabled: !busy,
-                validator: (v) =>
-                    v!.trim().isEmpty ? c.tr('启动命令', 'Command') : null,
-              ),
-            ),
-            const SizedBox(height: 16),
-            LabeledField(
-              label: c.tr('参数（每行一个）', 'Arguments (one per line)'),
-              child: TextField(
-                controller: args,
-                enabled: !busy,
-                minLines: 2,
-                maxLines: 6,
-                autocorrect: false,
-              ),
-            ),
-            const SizedBox(height: 16),
-            LabeledField(
-              label: '${c.tr('环境变量', 'Environment variables')} (JSON)',
-              child: TextFormField(
-                controller: env,
-                enabled: !busy,
-                minLines: 2,
-                maxLines: 6,
-                autocorrect: false,
-                validator: (v) {
-                  if (v!.trim().isEmpty) return null;
-                  try {
-                    final value = jsonDecode(v);
-                    if (value is Map &&
-                        value.values.every((v) => v is String)) {
-                      return null;
-                    }
-                  } on FormatException {
-                    /* Show the field label; do not submit invalid JSON. */
-                  }
-                  return c.tr('环境变量', 'Environment variables');
-                },
-              ),
-            ),
-          ],
           const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              key: const ValueKey('mcp-save'),
-              onPressed: busy ? null : save,
-              child: Text(c.tr('保存', 'Save')),
+          if (source != 'custom')
+            McpMarketView(
+              key: ValueKey('mcp-market-$source'),
+              client: c,
+              bot: widget.bot,
+              market: source,
+            )
+          else ...[
+            LabeledField(
+              label: c.tr('名称', 'Name'),
+              child: TextFormField(
+                key: const ValueKey('mcp-name'),
+                controller: name,
+                enabled: !busy,
+                validator: (v) => v!.trim().isEmpty ? c.tr('名称', 'Name') : null,
+              ),
             ),
-          ),
-          if (busy)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Segment<bool>(
+                value: remote,
+                options: const {true: Text('HTTP'), false: Text('stdio')},
+                onChanged: (value) {
+                  if (!busy) setState(() => remote = value);
+                },
+              ),
             ),
-          ErrorNotice(error),
+            const SizedBox(height: 16),
+            if (remote) ...[
+              LabeledField(
+                label: c.tr('MCP 地址', 'MCP URL'),
+                child: TextFormField(
+                  key: const ValueKey('mcp-url'),
+                  controller: address,
+                  enabled: !busy,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  validator: (v) {
+                    final uri = Uri.tryParse(v!.trim());
+                    return uri != null &&
+                            ['http', 'https'].contains(uri.scheme) &&
+                            uri.host.isNotEmpty
+                        ? null
+                        : c.tr('MCP 地址', 'MCP URL');
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              LabeledField(
+                label: 'Bearer token',
+                child: TextField(
+                  controller: token,
+                  enabled: !busy,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                ),
+              ),
+            ] else ...[
+              LabeledField(
+                label: c.tr('启动命令', 'Command'),
+                child: TextFormField(
+                  controller: command,
+                  enabled: !busy,
+                  validator: (v) =>
+                      v!.trim().isEmpty ? c.tr('启动命令', 'Command') : null,
+                ),
+              ),
+              const SizedBox(height: 16),
+              LabeledField(
+                label: c.tr('参数（每行一个）', 'Arguments (one per line)'),
+                child: TextField(
+                  controller: args,
+                  enabled: !busy,
+                  minLines: 2,
+                  maxLines: 6,
+                  autocorrect: false,
+                ),
+              ),
+              const SizedBox(height: 16),
+              LabeledField(
+                label: '${c.tr('环境变量', 'Environment variables')} (JSON)',
+                child: TextFormField(
+                  controller: env,
+                  enabled: !busy,
+                  minLines: 2,
+                  maxLines: 6,
+                  autocorrect: false,
+                  validator: (v) {
+                    if (v!.trim().isEmpty) return null;
+                    try {
+                      final value = jsonDecode(v);
+                      if (value is Map &&
+                          value.values.every((v) => v is String)) {
+                        return null;
+                      }
+                    } on FormatException {
+                      /* Show the field label; do not submit invalid JSON. */
+                    }
+                    return c.tr('环境变量', 'Environment variables');
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                key: const ValueKey('mcp-save'),
+                onPressed: busy ? null : save,
+                child: Text(c.tr('保存', 'Save')),
+              ),
+            ),
+            if (busy)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ErrorNotice(error),
+          ],
         ],
       ),
     ),

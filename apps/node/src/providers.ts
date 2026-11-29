@@ -166,16 +166,21 @@ export class Providers {
 
   /** Web search runs on Model Studio with the key of its source, in every profile. */
   private async useSearch(profile: string) {
-    const source = (await this.list()).sources.find(
-      (entry) => entry.kind === 'custom' && entry.baseUrl === bailianBaseUrl && entry.ready,
-    );
-    if (!source) return;
-    const entry = (await this.config('default')).providers?.[source.provider];
-    const key = (await this.hermes.environment('default'))[String(entry?.key_env ?? '')];
+    const key = await this.bailianKey();
     if (!key) return;
     await this.saveSecret(profile, 'BAILIAN_SEARCH_KEY', key);
     await this.saveSecret(profile, 'BAILIAN_SEARCH_URL', bailianSearchUrl);
     await this.saveConfig(profile, { web: { search_backend: 'bailian' } });
+  }
+
+  /** The key of the Model Studio source, when there is one. */
+  async bailianKey(): Promise<string | undefined> {
+    const source = (await this.list()).sources.find(
+      (entry) => entry.kind === 'custom' && entry.baseUrl === bailianBaseUrl && entry.ready,
+    );
+    if (!source) return undefined;
+    const entry = (await this.config('default')).providers?.[source.provider];
+    return (await this.hermes.environment('default'))[String(entry?.key_env ?? '')] || undefined;
   }
 
   /** Profiles hold a copy of their source; a changed source reaches its Bots here, not per run. */
