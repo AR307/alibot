@@ -124,7 +124,7 @@ class _BalancePageState extends State<BalancePage> {
             Text(
               yuan(loaded['balance'] as num),
               key: const ValueKey('balance-amount'),
-              style: text.displaySmall,
+              style: text.headlineLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 24),
             SectionLabel(c.tr('充值', 'Top up')),
