@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { RelayDatabase } from '../database';
 import { HttpFault } from '../auth';
 import type { AlipayPayments, PayChannel } from './alipay';
+import type { HostedSandboxAccount } from './sandboxes';
 
 /** Balances and charges are kept in units of 0.00001 yuan. */
 export const unitsPerYuan = 100_000;
@@ -29,6 +30,8 @@ export interface BillingOptions {
   alipay: AlipayPayments;
   /** nekodot's own Model Studio key, for hosted models and search. */
   dashscopeKey: string;
+  /** nekodot's own Agent Sandbox account, for hosted sandboxes. */
+  sandbox: HostedSandboxAccount;
 }
 
 const dashscope = 'https://dashscope.aliyuncs.com';

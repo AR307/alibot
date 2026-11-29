@@ -63,7 +63,7 @@ class SandboxStore extends ChangeNotifier {
   SandboxStore(
     this.account, {
     SandboxHost Function(String, Map<String, String>)? makeHost,
-  }) : makeHost = makeHost ?? ((p, c) => sandboxHost(p, c));
+  }) : makeHost = makeHost ?? ((p, c) => sandboxHost(p, c, account: account));
 
   SandboxHost hostFor(SandboxRecord record) =>
       makeHost(record.provider, record.credentials);
@@ -275,6 +275,7 @@ class SandboxInstall extends ChangeNotifier {
     } catch (e) {
       error = switch (e) {
         SandboxError(status: 401 || 403) => 'unauthorized',
+        SandboxError(status: 402) => 'balance',
         SandboxError(:final message) => message,
         _ => '$e',
       };

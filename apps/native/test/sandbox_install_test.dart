@@ -280,14 +280,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('run-sandbox')));
     await tester.pumpAndSettle();
     expect(find.byType(SandboxSetupPage), findsOneWidget);
-    // Nothing is made until every field is filled.
+    // A hosted sandbox asks for nothing; one in the user's own account asks
+    // for its key and region, and nothing is made until the key is there.
+    expect(find.byKey(const ValueKey('sandbox-aliyun-key')), findsNothing);
+    await tester.tap(find.text('我的阿里云'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sandbox-region')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('sandbox-create')));
     await tester.tap(find.byKey(const ValueKey('sandbox-create')));
     await tester.pumpAndSettle();
     expect(find.text('请填写完整'), findsOneWidget);
-    await tester.tap(find.text('Vercel Sandbox'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('sandbox-vercel-team')), findsOneWidget);
-    expect(find.byKey(const ValueKey('sandbox-daytona-key')), findsNothing);
   });
 }

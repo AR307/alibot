@@ -4,7 +4,15 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../account.dart';
 import 'host.dart';
+
+/// A request to a sandbox's control plane: create, look up, resume, delete.
+typedef SandboxControl = Future<dynamic> Function(
+  String method,
+  String path, [
+  Object? body,
+]);
 
 /// Alibaba Cloud Agent Sandbox through its E2B-compatible API
 /// (https://help.aliyun.com/zh/agent-sandbox/). The sandbox runs the
@@ -12,6 +20,9 @@ import 'host.dart';
 /// through the sandbox's envd, over the Connect protocol the E2B SDK speaks.
 /// One active run lasts at most 24 hours, after which the sandbox pauses;
 /// pausing needs pause and resume to be enabled for the Alibaba Cloud account.
+///
+/// The control plane is Agent Sandbox's own API with the user's key, or, for a
+/// sandbox in nekodot's account paid from the balance, the Relay.
 class AliyunSandboxHost implements SandboxHost {
   static const regions = [
     'cn-hangzhou',
@@ -26,25 +37,70 @@ class AliyunSandboxHost implements SandboxHost {
   static const activeSeconds = 86400;
   static const _envdPort = 49983;
 
-  final String apiKey, region;
+  @override
+  final String provider;
+  final SandboxControl _call;
+
+  /// Where envd answers when the control plane does not say: the region's.
+  final String? _domain;
   final http.Client transport;
   final Duration poll;
   final _envd = <String, _Envd>{};
-  AliyunSandboxHost({
-    required this.apiKey,
-    required this.region,
+  AliyunSandboxHost._(
+    this.provider,
+    this._call,
+    this._domain,
+    this.transport,
+    this.poll,
+  );
+
+  /// In the user's own Agent Sandbox account, with its API key.
+  factory AliyunSandboxHost({
+    required String apiKey,
+    required String region,
     http.Client? transport,
-    required this.poll,
-  }) : transport = transport ?? http.Client();
+    required Duration poll,
+  }) {
+    final client = transport ?? http.Client();
+    final api = Uri.parse('https://api.$region.sandbox.aliyuncs.com/');
+    return AliyunSandboxHost._(
+      'aliyun',
+      (method, path, [body]) => providerRequest(
+        client,
+        method,
+        api.resolve(path),
+        {'X-API-Key': apiKey},
+        body,
+      ),
+      '$region.sandbox.aliyuncs.com',
+      client,
+      poll,
+    );
+  }
 
-  @override
-  String get provider => 'aliyun';
-
-  Uri get _api => Uri.parse('https://api.$region.sandbox.aliyuncs.com/');
-  Future<dynamic> _call(String method, String path, [Object? body]) =>
-      providerRequest(transport, method, _api.resolve(path), {
-        'X-API-Key': apiKey,
-      }, body);
+  /// In nekodot's account, paid from the balance: the Relay creates, resumes
+  /// and deletes it, and says where its envd answers.
+  factory AliyunSandboxHost.hosted(
+    AccountSession account, {
+    http.Client? transport,
+    required Duration poll,
+  }) => AliyunSandboxHost._(
+    'hosted',
+    (method, path, [body]) async {
+      try {
+        return await account.request(
+          '/hosted/$path',
+          method: method,
+          body: body as Map<String, dynamic>?,
+        );
+      } on RelayError catch (error) {
+        throw SandboxError(error.message, error.status);
+      }
+    },
+    null,
+    transport ?? http.Client(),
+    poll,
+  );
 
   /// The size comes from the template.
   @override
@@ -112,7 +168,7 @@ class AliyunSandboxHost implements SandboxHost {
   }
 
   void _remember(String id, Map sandbox) {
-    final domain = sandbox['domain'] ?? '$region.sandbox.aliyuncs.com';
+    final domain = sandbox['domain'] ?? _domain!;
     _envd[id] = _Envd(
       Uri.parse('https://$_envdPort-$id.$domain/'),
       sandbox['envdAccessToken'] as String?,

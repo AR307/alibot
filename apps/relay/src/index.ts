@@ -24,6 +24,8 @@ async function billing(publicUrl: string): Promise<BillingOptions | undefined> {
     'ALIPAY_PRIVATE_KEY_FILE',
     'ALIPAY_PUBLIC_KEY_FILE',
     'ALIPAY_GATEWAY',
+    'HOSTED_SANDBOX_KEY',
+    'HOSTED_SANDBOX_REGION',
   ] as const;
   const set = names.filter((name) => process.env[name]);
   if (!set.length) return undefined;
@@ -32,6 +34,7 @@ async function billing(publicUrl: string): Promise<BillingOptions | undefined> {
   return {
     prices: pricesSchema.parse(JSON.parse(await readFile(env('BILLING_PRICES'), 'utf8'))),
     dashscopeKey: env('DASHSCOPE_API_KEY'),
+    sandbox: { apiKey: env('HOSTED_SANDBOX_KEY'), region: env('HOSTED_SANDBOX_REGION') },
     alipay: new AlipayPayments(
       {
         appId: env('ALIPAY_APP_ID'),

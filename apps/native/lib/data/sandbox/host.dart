@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../account.dart';
 import 'aliyun.dart';
 import 'daytona.dart';
 import 'vercel.dart';
@@ -54,13 +55,20 @@ abstract class SandboxHost {
   Future<void> delete(String id);
 }
 
-/// The host for a provider and the credentials saved for it.
+/// The host for a provider and the credentials saved for it; [account] pays
+/// for a hosted one.
 SandboxHost sandboxHost(
   String provider,
   Map<String, String> credentials, {
+  AccountSession? account,
   http.Client? transport,
   Duration poll = const Duration(seconds: 3),
 }) => switch (provider) {
+  'hosted' => AliyunSandboxHost.hosted(
+    account!,
+    transport: transport,
+    poll: poll,
+  ),
   'aliyun' => AliyunSandboxHost(
     apiKey: credentials['apiKey']!,
     region: credentials['region']!,

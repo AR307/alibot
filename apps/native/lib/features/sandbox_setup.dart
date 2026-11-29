@@ -10,6 +10,7 @@ import '../ui/design.dart';
 String sandboxProviderName(String provider) => switch (provider) {
   'vercel' => 'Vercel Sandbox',
   'daytona' => 'Daytona',
+  'hosted' => 'nekodot',
   _ => 'Agent Sandbox',
 };
 
@@ -33,7 +34,10 @@ class SandboxSetupPage extends StatefulWidget {
 
 class _SandboxSetupPageState extends State<SandboxSetupPage> {
   NekodotClient get c => widget.client;
-  final provider = 'aliyun';
+
+  /// `hosted`: in nekodot's account, paid from the balance; `aliyun`: in the
+  /// user's own Agent Sandbox account.
+  String provider = 'hosted';
   String region = AliyunSandboxHost.regions.first;
   final apiKey = TextEditingController(), name = TextEditingController();
   String invalid = '';
@@ -62,7 +66,9 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
     }
   }
 
-  Map<String, String>? credentials() => apiKey.text.trim().isEmpty
+  Map<String, String>? credentials() => provider == 'hosted'
+      ? const {}
+      : apiKey.text.trim().isEmpty
       ? null
       : {'apiKey': apiKey.text.trim(), 'region': region};
 
@@ -106,6 +112,7 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
   }
 
   String failure(String error) => switch (error) {
+    'balance' => c.tr('余额不足，请先充值', 'The balance is used up. Top up first.'),
     'unauthorized' => c.tr(
       '密钥无效或没有权限',
       'The key is invalid or not allowed to do this',
@@ -166,22 +173,37 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
       children: [
         Text(c.tr('沙箱账号', 'Sandbox account'), style: text.titleLarge),
         const SizedBox(height: 16),
-        field('API Key', apiKey, key: 'sandbox-aliyun-key', secret: true),
-        Text(c.tr('地域', 'Region'), style: text.labelLarge),
-        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: MenuSelect<String>(
-            key: const ValueKey('sandbox-region'),
-            value: region,
-            options: [
-              for (final option in AliyunSandboxHost.regions)
-                (option, regionName(option)),
-            ],
-            onChanged: (value) => setState(() => region = value),
+          child: Segment<String>(
+            key: const ValueKey('sandbox-provider'),
+            value: provider,
+            options: {
+              'hosted': Text(c.tr('nekodot 托管', 'nekodot hosted')),
+              'aliyun': Text(c.tr('我的阿里云', 'My Alibaba Cloud')),
+            },
+            onChanged: (value) => setState(() => provider = value),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
+        if (provider == 'aliyun') ...[
+          field('API Key', apiKey, key: 'sandbox-aliyun-key', secret: true),
+          Text(c.tr('地域', 'Region'), style: text.labelLarge),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: MenuSelect<String>(
+              key: const ValueKey('sandbox-region'),
+              value: region,
+              options: [
+                for (final option in AliyunSandboxHost.regions)
+                  (option, regionName(option)),
+              ],
+              onChanged: (value) => setState(() => region = value),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         field(
           c.tr('电脑名称', 'Computer name'),
           name,

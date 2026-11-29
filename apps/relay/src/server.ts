@@ -12,6 +12,7 @@ import { registerNotifications } from './notifications';
 import type { SmtpConfiguration } from './email';
 import { registerReleases, relayRelease } from './releases';
 import { Billing, type BillingOptions } from './billing/billing';
+import { HostedSandboxes } from './billing/sandboxes';
 import { AccountConnectors } from './connectors/service';
 import { ComposioConnectorProvider } from './connectors/composio';
 
@@ -88,6 +89,11 @@ export async function createRelay(options: RelayOptions) {
   connectors.register(app, auth.authenticate);
   const billing = options.billing ? new Billing(database, options.billing) : undefined;
   billing?.register(app, auth.authenticate);
+  if (billing && options.billing)
+    new HostedSandboxes(database, billing, options.billing.sandbox).register(
+      app,
+      auth.authenticate,
+    );
   routing.routines.register(app, routing.deliverRoutine);
   registerFileTransfer(app, auth.authenticate, routing.transfer, (userId, nodeId) =>
     database.owns(userId, nodeId),
