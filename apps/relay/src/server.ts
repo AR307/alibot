@@ -13,6 +13,7 @@ import type { SmtpConfiguration } from './email';
 import { registerReleases, relayRelease } from './releases';
 import { Billing, type BillingOptions } from './billing/billing';
 import { HostedSandboxes } from './billing/sandboxes';
+import { AccountAvatars } from './avatars';
 
 export interface RelayOptions {
   dataDir: string;
@@ -37,6 +38,7 @@ export async function createRelay(options: RelayOptions) {
     logger: options.logger ? { redact: ['req.headers.authorization'] } : false,
   });
   const database = new RelayDatabase(options.dataDir);
+  const avatars = new AccountAvatars(database);
   await app.register(cors, {
     origin: options.clientOrigins ?? [],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -74,9 +76,11 @@ export async function createRelay(options: RelayOptions) {
         ? latestNodeRelease(options.distributionDirectory, app.log)
         : Promise.resolve(undefined),
     options.publicUrl,
+    avatars,
   );
   const tunnels = registerTunnels(app, database, auth.authenticate, routing);
   routing.usage.register(app, auth.authenticate, routing);
+  avatars.register(app, auth.authenticate);
   const billing = options.billing ? new Billing(database, options.billing) : undefined;
   billing?.register(app, auth.authenticate);
   if (billing && options.billing)

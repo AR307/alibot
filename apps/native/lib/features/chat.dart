@@ -171,7 +171,6 @@ class _ChatPageState extends State<ChatPage>
 
   void markViewed() {
     if (!mounted ||
-        away ||
         !widget.readingVisible ||
         !c.connection.active ||
         (DesktopHost.supported && !DesktopHost.focused.value) ||
@@ -388,6 +387,7 @@ class _ChatPageState extends State<ChatPage>
                   Padding(
                     padding: const EdgeInsets.only(right: 2),
                     child: CatAvatar(
+                      imageId: avatar['imageId'] as String?,
                       color: '${avatar['color']}',
                       shape: '${avatar['shape']}',
                       size: 20,

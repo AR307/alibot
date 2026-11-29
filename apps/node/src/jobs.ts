@@ -242,6 +242,16 @@ export class BackgroundJobs {
     this.timer = undefined;
     await this.polling;
   }
+  async stopBot(botId: string) {
+    await this.polling;
+    for (const job of [...this.jobs].filter((item) => item.botId === botId)) {
+      await this.hermes
+        .gateway(botId)
+        .rpc('process.kill', { session_id: job.sessionId, process_id: job.processId });
+      this.end(job);
+    }
+    this.save();
+  }
 
   private schedule() {
     if (this.closed || this.timer || this.polling || !this.jobs.length) return;

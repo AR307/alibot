@@ -28,11 +28,14 @@ import { ExecutionFlows } from './flow';
 import { Spaces } from './spaces';
 import { Workplaces } from './workplaces';
 import { BackgroundJobs } from './jobs';
+import { RecycleBin } from './recycle-bin';
+import { NodeUsage } from './usage';
 
 export class NodeApplication {
   readonly database: NodeDatabase;
   readonly execution: ConversationExecution;
   readonly jobs: BackgroundJobs;
+  readonly usage: NodeUsage;
   private readonly rpc: NodeRpc;
   get idle() {
     return this.execution.idle;
@@ -49,8 +52,11 @@ export class NodeApplication {
     if (this.desktop) void this.desktopControl.refresh().catch(() => {});
     await this.execution.resume();
     this.jobs.resume();
+    this.recycle.start();
   }
   async close() {
+    await this.usage.close();
+    await this.recycle.close();
     this.secrets.close();
     await this.execution.stopWatching();
     this.voice.close();
@@ -63,6 +69,7 @@ export class NodeApplication {
   }
 
   readonly bots: BotService;
+  readonly recycle: RecycleBin;
   readonly providers: Providers;
   readonly settings: HermesSettings;
   readonly groups: GroupService;
@@ -164,6 +171,15 @@ export class NodeApplication {
       this.onLive(event),
     );
     this.execution.onBackgroundProcess = (run, processId) => this.jobs.track(run, processId);
+    this.usage = new NodeUsage(this.database, hermes);
+    this.recycle = new RecycleBin(
+      this.database,
+      hermes,
+      this.routines,
+      this.execution,
+      this.jobs,
+      this.usage,
+    );
     const commandOperations = new CommandOperations(
       this.bots,
       this.database,
@@ -180,6 +196,7 @@ export class NodeApplication {
         spaces: this.spaces,
         workplaces: this.workplaces,
         bots: this.bots,
+        recycle: this.recycle,
         voice: this.voice,
         operations: this.operations,
         commands: this.commands,

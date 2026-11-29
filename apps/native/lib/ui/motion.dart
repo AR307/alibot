@@ -173,7 +173,6 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
     animation: controller,
     child: widget.child,
     builder: (context, child) {
-      if (controller.value == 1) return child!;
       final total = controller.duration!.inMicroseconds;
       final waited = widget.delay.inMicroseconds;
       final t = total == waited

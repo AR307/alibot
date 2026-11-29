@@ -136,11 +136,30 @@ export class Routines {
       routineId: r.routineId,
       botId: r.botId,
       digest: routineDigest(this.secrets.open(r.secret)),
-      enabled: r.enabled && !this.database.bot(r.botId)?.archived,
+      enabled: r.enabled && this.database.bot(r.botId)?.archived === false,
     }));
   }
   async syncRoutes() {
     await this.onRoutes(this.routes());
+  }
+  async purgeBot(botId: string, routineIds: string[]) {
+    const native = await this.hermes.management.request<{ subscriptions: { name: string }[] }>(
+      '/api/webhooks',
+      'default',
+    );
+    for (const row of this.all().filter((r) => r.botId === botId)) {
+      if (native.subscriptions.some((subscription) => subscription.name === row.route))
+        await this.hermes.management.request('/api/webhooks/' + row.route, 'default', {
+          method: 'DELETE',
+        });
+      routineIds.push(row.routineId);
+    }
+    for (const routineId of new Set(routineIds)) {
+      this.database.db.prepare('DELETE FROM routine_receipts WHERE routine_id=?').run(routineId);
+      this.database.db.prepare('DELETE FROM routine_executions WHERE routine_id=?').run(routineId);
+    }
+    this.database.db.prepare('DELETE FROM routines WHERE bot_id=?').run(botId);
+    void this.syncRoutes().catch((error) => this.onError(error.message));
   }
   async list(botId: string) {
     this.bot(botId);
@@ -590,6 +609,7 @@ export class Routines {
         '/api/cron/jobs',
         botId,
       );
+      if (this.database.bot(botId)?.archived !== false) continue;
       const snapshot = jobs.map((job) => ({
         id: String(job.id),
         name: String(job.name ?? job.id),

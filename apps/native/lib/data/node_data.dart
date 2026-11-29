@@ -122,6 +122,7 @@ class NodeData extends ChangeNotifier {
           notifyListeners();
         case 'bot.archived':
           bots.removeWhere((x) => x['botId'] == data['botId']);
+          spaces.removeWhere((_, space) => space.botId == data['botId']);
           notifyListeners();
         case 'group.archived':
           groups.removeWhere((x) => x['groupId'] == data['groupId']);

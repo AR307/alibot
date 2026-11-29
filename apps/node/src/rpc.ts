@@ -28,7 +28,9 @@ import type { CommandOperations } from './command-operations';
 import type { McpServers } from './mcp';
 import type { McpMarket } from './mcp-market';
 import type { AppConnections } from './apps';
+import type { RecycleBin } from './recycle-bin';
 interface RpcFeatures {
+  recycle: RecycleBin;
   mcp: McpServers;
   mcpMarket: McpMarket;
   apps: AppConnections;
@@ -422,11 +424,12 @@ export class NodeRpc {
       }
       case 'bots.update':
         return this.features.bots.update(request.params);
-      case 'bots.archive':
-        this.features.bots.archive(request.params.botId);
-        if (this.features.routines.routes().some((route) => route.botId === request.params.botId))
-          await this.features.routines.syncRoutes();
-        return {};
+      case 'bots.delete':
+        return this.features.recycle.move(request.params.botId);
+      case 'recycle.list':
+        return this.features.recycle.list();
+      case 'recycle.restore':
+        return this.features.recycle.restore(request.params.botId);
       case 'bots.permissions.get':
         return {
           mode: await this.features.hermes.approvalMode(

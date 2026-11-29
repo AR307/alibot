@@ -78,6 +78,7 @@ class _McpBodyState extends State<McpBody> {
           .toList();
       return PluginCatalog(
         scroll: scroll,
+        backToTopLabel: c.tr('回到顶部', 'Back to top'),
         loading: loading,
         count: filtered.length,
         search: TextField(

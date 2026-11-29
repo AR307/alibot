@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../data/client.dart';
 import '../data/json.dart';
@@ -8,6 +10,41 @@ import '../data/account.dart';
 import '../ui/design.dart';
 import 'files.dart';
 import 'model_selection.dart';
+import 'avatar_crop.dart';
+import '../ui/avatar_image.dart';
+
+class _AvatarAddPainter extends CustomPainter {
+  final Color color;
+  const _AvatarAddPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    final circle = (Offset.zero & size).deflate(1);
+    const segment = math.pi * 2 / 14;
+    for (var i = 0; i < 14; i++) {
+      canvas.drawArc(circle, i * segment, segment * .52, false, paint);
+    }
+    paint.strokeWidth = 2;
+    canvas.drawLine(
+      Offset(size.width * .32, size.height / 2),
+      Offset(size.width * .68, size.height / 2),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width / 2, size.height * .32),
+      Offset(size.width / 2, size.height * .68),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AvatarAddPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
 
 class BotEditor extends StatefulWidget {
   final NekodotClient client;
@@ -40,6 +77,14 @@ class _BotEditorState extends State<BotEditor> {
       mode = 'manual',
       error = '';
   String? lead, source;
+  String? avatarImageId;
+  Uint8List? avatarBytes;
+  bool avatarUploaded = true;
+  Json get avatar => {
+    'shape': shape,
+    'color': color,
+    if (avatarImageId != null) 'imageId': avatarImageId,
+  };
   Json? archive;
   final members = <String>{};
   bool busy = false, permissionsReady = true;
@@ -60,6 +105,7 @@ class _BotEditorState extends State<BotEditor> {
         model.text = '${b['model']}';
         color = '${b['avatar']['color']}';
         shape = '${b['avatar']['shape']}';
+        avatarImageId = b['avatar']['imageId'] as String?;
         source = b['sourceId'] as String?;
         contextLength.text = '${b['modelSettings']?['contextLength'] ?? ''}';
         permissionsReady = false;
@@ -82,6 +128,33 @@ class _BotEditorState extends State<BotEditor> {
       }
     } catch (e) {
       if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  Future<void> chooseAvatar() async {
+    try {
+      final selected = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (selected == null || !mounted) return;
+      final bytes = await selected.readAsBytes();
+      if (!mounted) return;
+      final cropped = await showAvatarCrop(context, bytes, c.tr);
+      if (cropped == null || !mounted) return;
+      setState(() {
+        avatarBytes = cropped;
+        avatarImageId = uid();
+        avatarUploaded = false;
+        error = '';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              error = c.tr(AvatarCopy.imageError.$1, AvatarCopy.imageError.$2),
+        );
+      }
     }
   }
 
@@ -123,11 +196,21 @@ class _BotEditorState extends State<BotEditor> {
             file['conversationId'] as String,
           );
         }
+        if (avatarImageId != null && !avatarUploaded) {
+          try {
+            await c.avatars.upload(avatarImageId!, avatarBytes!);
+            avatarUploaded = true;
+          } catch (_) {
+            throw RelayError(
+              c.tr(AvatarCopy.saveError.$1, AvatarCopy.saveError.$2),
+            );
+          }
+        }
         if (existing == null) {
           widget.onCreating?.call({
             'nodeId': c.selectedNodeId,
             'displayName': name.text,
-            'avatar': {'shape': shape, 'color': color},
+            'avatar': avatar,
           });
         }
         created = await (existing == null ? c.rpc : c.continueAction)(
@@ -139,7 +222,7 @@ class _BotEditorState extends State<BotEditor> {
             // The role is written in the chat once the Bot is open, not here.
             if (existing == null) 'role': '',
             'model': model.text.trim(),
-            'avatar': {'shape': shape, 'color': color},
+            'avatar': avatar,
             'approvalMode': mode,
             if (source != null) 'sourceId': source,
             if (widget.importProfile) 'archiveFileId': archive!['fileId'],
@@ -208,7 +291,9 @@ class _BotEditorState extends State<BotEditor> {
                       ),
                     ),
                     child: CatAvatar(
-                      key: ValueKey('$shape$color'),
+                      key: ValueKey('$shape$color$avatarImageId'),
+                      imageId: avatarImageId,
+                      imageBytes: avatarBytes,
                       color: color,
                       shape: shape,
                       size: 96,
@@ -234,7 +319,13 @@ class _BotEditorState extends State<BotEditor> {
                   ),
                   child: Row(
                     children: [
-                      CatAvatar(color: color, shape: shape, size: 36),
+                      CatAvatar(
+                        color: color,
+                        shape: shape,
+                        imageId: avatarImageId,
+                        imageBytes: avatarBytes,
+                        size: 36,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -378,7 +469,9 @@ class _BotEditorState extends State<BotEditor> {
                                   ),
                                 ),
                             child: CatAvatar(
-                              key: ValueKey('$shape$color'),
+                              key: ValueKey('$shape$color$avatarImageId'),
+                              imageId: avatarImageId,
+                              imageBytes: avatarBytes,
                               color: color,
                               shape: shape,
                               size: tone.glass ? 104 : 88,
@@ -393,89 +486,42 @@ class _BotEditorState extends State<BotEditor> {
                             ? Alignment.centerLeft
                             : Alignment.center,
                         child: SizedBox(
-                          width: tone.glass ? 52 * 4 + 3 * 3 : null,
-                          child: Wrap(
-                            alignment: beside
-                                ? WrapAlignment.start
-                                : WrapAlignment.center,
-                            spacing: 3,
-                            runSpacing: 3,
-                            children: [
-                              for (final value in avatarShapes)
-                                Tooltip(
-                                  message: switch (value) {
-                                    'dot' => c.tr('猫', 'Cat'),
-                                    'bear' => c.tr('熊', 'Bear'),
-                                    'bunny' => c.tr('兔', 'Bunny'),
-                                    'puppy' => c.tr('狗', 'Puppy'),
-                                    'mochi' => c.tr('团子', 'Mochi'),
-                                    'flower' => c.tr('花', 'Flower'),
-                                    'ghost' => c.tr('幽灵', 'Ghost'),
-                                    _ => c.tr('机器人', 'Robot'),
-                                  },
-                                  child: InkResponse(
-                                    radius: 30,
-                                    onTap: () => setState(() => shape = value),
-                                    child: Semantics(
-                                      button: true,
-                                      selected: value == shape,
-                                      child: AnimatedContainer(
-                                        duration:
-                                            MediaQuery.disableAnimationsOf(
-                                              context,
-                                            )
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 160),
-                                        width: tone.glass ? 52 : 44,
-                                        height: tone.glass ? 52 : 44,
-                                        padding: const EdgeInsets.all(7),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: value == shape
-                                                ? tone.ink
-                                                : Colors.transparent,
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        child: CatAvatar(
-                                          color: color,
-                                          shape: value,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Align(
-                        alignment: beside
-                            ? Alignment.centerLeft
-                            : Alignment.center,
-                        child: SizedBox(
-                          width: 44 * 8 + 4 * 7,
-                          child: Wrap(
-                            alignment: beside
-                                ? WrapAlignment.start
-                                : WrapAlignment.center,
-                            spacing: 4,
-                            runSpacing: 4,
-                            children: [
-                              for (final value in avatarColors)
-                                InkResponse(
-                                  key: ValueKey('avatar-color-$value'),
-                                  radius: 24,
-                                  onTap: () => setState(() => color = value),
-                                  child: Semantics(
-                                    button: true,
-                                    selected: value == color,
-                                    label: value,
-                                    child: SizedBox.square(
-                                      dimension: 44,
-                                      child: Center(
+                          height: tone.glass ? 52 : 44,
+                          child: SingleChildScrollView(
+                            key: const ValueKey('avatar-options'),
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 3,
+                              children: [
+                                for (final value in avatarShapes)
+                                  Tooltip(
+                                    message: switch (value) {
+                                      'dot' => c.tr('猫', 'Cat'),
+                                      'bear' => c.tr('熊', 'Bear'),
+                                      'bunny' => c.tr('兔', 'Bunny'),
+                                      'puppy' => c.tr('狗', 'Puppy'),
+                                      'mochi' => c.tr('团子', 'Mochi'),
+                                      'flower' => c.tr('花', 'Flower'),
+                                      'ghost' => c.tr('幽灵', 'Ghost'),
+                                      _ => c.tr('机器人', 'Robot'),
+                                    },
+                                    child: InkResponse(
+                                      key: ValueKey('avatar-shape-$value'),
+                                      radius: 30,
+                                      onTap: busy
+                                          ? null
+                                          : () => setState(() {
+                                              shape = value;
+                                              avatarImageId = null;
+                                              avatarBytes = null;
+                                              avatarUploaded = true;
+                                            }),
+                                      child: Semantics(
+                                        button: true,
+                                        selected:
+                                            avatarImageId == null &&
+                                            value == shape,
                                         child: AnimatedContainer(
                                           duration:
                                               MediaQuery.disableAnimationsOf(
@@ -485,34 +531,144 @@ class _BotEditorState extends State<BotEditor> {
                                               : const Duration(
                                                   milliseconds: 160,
                                                 ),
-                                          width: tone.glass ? 40 : 30,
-                                          height: tone.glass ? 40 : 30,
-                                          padding: const EdgeInsets.all(4),
+                                          width: tone.glass ? 52 : 44,
+                                          height: tone.glass ? 52 : 44,
+                                          padding: const EdgeInsets.all(7),
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             border: Border.all(
-                                              color: value == color
+                                              color:
+                                                  avatarImageId == null &&
+                                                      value == shape
                                                   ? tone.ink
                                                   : Colors.transparent,
                                               width: 1.5,
                                             ),
                                           ),
-                                          child: DecoratedBox(
+                                          child: CatAvatar(
+                                            color: color,
+                                            shape: value,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                IconButton(
+                                  key: const ValueKey('avatar-upload'),
+                                  tooltip: c.tr(
+                                    AvatarCopy.upload.$1,
+                                    AvatarCopy.upload.$2,
+                                  ),
+                                  onPressed: busy ? null : chooseAvatar,
+                                  constraints: BoxConstraints.tightFor(
+                                    width: tone.glass ? 52 : 44,
+                                    height: tone.glass ? 52 : 44,
+                                  ),
+                                  padding: const EdgeInsets.all(7),
+                                  style: ButtonStyle(
+                                    backgroundColor:
+                                        const WidgetStatePropertyAll(
+                                          Colors.transparent,
+                                        ),
+                                    overlayColor: const WidgetStatePropertyAll(
+                                      Colors.transparent,
+                                    ),
+                                    foregroundColor:
+                                        WidgetStateProperty.resolveWith(
+                                          (states) =>
+                                              states.contains(
+                                                WidgetState.disabled,
+                                              )
+                                              ? tone.ink3
+                                              : states.contains(
+                                                      WidgetState.hovered,
+                                                    ) ||
+                                                    states.contains(
+                                                      WidgetState.focused,
+                                                    )
+                                              ? tone.ink
+                                              : tone.ink2,
+                                        ),
+                                  ),
+                                  icon: Builder(
+                                    builder: (context) => CustomPaint(
+                                      size: Size.square(tone.glass ? 38 : 30),
+                                      painter: _AvatarAddPainter(
+                                        IconTheme.of(context).color!,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (avatarImageId == null) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: beside
+                              ? Alignment.centerLeft
+                              : Alignment.center,
+                          child: SizedBox(
+                            width: 44 * 8 + 4 * 7,
+                            child: Wrap(
+                              alignment: beside
+                                  ? WrapAlignment.start
+                                  : WrapAlignment.center,
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [
+                                for (final value in avatarColors)
+                                  InkResponse(
+                                    key: ValueKey('avatar-color-$value'),
+                                    radius: 24,
+                                    onTap: () => setState(() => color = value),
+                                    child: Semantics(
+                                      button: true,
+                                      selected: value == color,
+                                      label: value,
+                                      child: SizedBox.square(
+                                        dimension: 44,
+                                        child: Center(
+                                          child: AnimatedContainer(
+                                            duration:
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 160,
+                                                  ),
+                                            width: tone.glass ? 40 : 30,
+                                            height: tone.glass ? 40 : 30,
+                                            padding: const EdgeInsets.all(4),
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: hexColor(value),
+                                              border: Border.all(
+                                                color: value == color
+                                                    ? tone.ink
+                                                    : Colors.transparent,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: hexColor(value),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                      ],
                     ],
                     LabeledField(
                       label: c.tr('名称', 'Name'),
@@ -692,11 +848,15 @@ class _BotEditorState extends State<BotEditor> {
                                                   'Archive this group?',
                                                 )
                                               : c.tr(
-                                                  '归档此 Bot？',
-                                                  'Archive this Bot?',
+                                                  '删除此 Dot？',
+                                                  'Delete this Dot?',
                                                 ),
                                         ),
-                                        content: Text(name.text),
+                                        content: Text(
+                                          widget.group
+                                              ? name.text
+                                              : '${name.text}\n${c.tr('30 天内可从回收站恢复。', 'Restore from the Recycle Bin within 30 days.')}',
+                                        ),
                                         actions: [
                                           TextButton(
                                             onPressed: () =>
@@ -706,7 +866,11 @@ class _BotEditorState extends State<BotEditor> {
                                           FilledButton(
                                             onPressed: () =>
                                                 Navigator.pop(context, true),
-                                            child: Text(c.tr('归档', 'Archive')),
+                                            child: Text(
+                                              widget.group
+                                                  ? c.tr('归档', 'Archive')
+                                                  : c.tr('删除', 'Delete'),
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -717,7 +881,7 @@ class _BotEditorState extends State<BotEditor> {
                                       await c.rpc(
                                         widget.group
                                             ? 'groups.archive'
-                                            : 'bots.archive',
+                                            : 'bots.delete',
                                         {
                                           widget.group ? 'groupId' : 'botId':
                                               widget.existing![widget.group
@@ -726,6 +890,29 @@ class _BotEditorState extends State<BotEditor> {
                                         },
                                       );
                                       if (context.mounted) {
+                                        if (!widget.group) {
+                                          await showDialog<void>(
+                                            context: context,
+                                            builder: (dialog) => AlertDialog(
+                                              content: Text(
+                                                c.tr(
+                                                  '已将该 dot 和相关文件移动到回收站',
+                                                  'This Dot and its related files have been moved to the Recycle Bin',
+                                                ),
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(dialog),
+                                                  child: Text(
+                                                    c.tr('关闭', 'Close'),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }
+                                        if (!context.mounted) return;
                                         setState(() => busy = false);
                                         Navigator.pop(context);
                                       }
@@ -738,7 +925,11 @@ class _BotEditorState extends State<BotEditor> {
                                       }
                                     }
                                   },
-                            child: Text(c.tr('归档', 'Archive')),
+                            child: Text(
+                              widget.group
+                                  ? c.tr('归档', 'Archive')
+                                  : c.tr('删除', 'Delete'),
+                            ),
                           ),
                         const Spacer(),
                         FilledButton(

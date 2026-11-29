@@ -94,7 +94,7 @@ export class ConversationExecution {
       (session, frame, replayEpoch) => {
         const conversationId = session.ownerConversationId ?? session.conversationId;
         const conversation = this.database.conversation(conversationId);
-        if (!conversation) return;
+        if (!conversation || this.database.bot(session.botId)?.archived !== false) return;
         if (frame.type === 'review.summary') {
           const text = frame.payload?.text;
           const messageId = `native-review:${session.storedSessionId}:${replayEpoch}:${frame.seq}`;
@@ -1259,6 +1259,41 @@ export class ConversationExecution {
   }
   stopWatching() {
     return this.nativeActivity.close();
+  }
+  stopObservingBot(botId: string) {
+    return this.nativeActivity.detach(botId);
+  }
+  retireBot(botId: string) {
+    for (const chain of this.database.chains())
+      if (chain.roster.some((bot) => bot.botId === botId))
+        this.database.clearChain(chain.conversationId);
+    const runs = new Map(
+      [...this.database.runs(), ...this.activeRuns.values()].map((run) => [
+        run.inputMessageId,
+        run,
+      ]),
+    );
+    for (const run of runs.values()) {
+      if (run.botId !== botId) continue;
+      if (run.runId) this.consumers.get(run.runId)?.abort();
+      this.controls.settleControls(run, 'cancelled');
+      const reply = this.messages.currentText(run);
+      if (reply) {
+        reply.status = 'cancelled';
+        this.messages.persistText(run, reply, run.lastSeq);
+      }
+      this.messages.release(run.textMessageId);
+      run.state = 'idle';
+      this.database.saveRun(run);
+      this.activeRuns.delete(run.inputMessageId);
+      if (run.runId) {
+        this.consumers.delete(run.runId);
+        this.appliedSeq.delete(run.runId);
+        this.lastFrameAt.delete(run.runId);
+        this.stalled.delete(run.runId);
+      }
+      this.publishActivity(run);
+    }
   }
   close() {
     for (const run of this.activeRuns.values())

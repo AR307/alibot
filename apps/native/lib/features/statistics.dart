@@ -444,6 +444,7 @@ class _UsageRow extends StatelessWidget {
               GroupAvatar(avatars: avatars, size: 42)
             else if (avatars.isNotEmpty)
               CatAvatar(
+                imageId: avatars.first['imageId'] as String?,
                 color: '${avatars.first['color']}',
                 shape: '${avatars.first['shape']}',
                 size: 42,

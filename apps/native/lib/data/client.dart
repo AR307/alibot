@@ -20,6 +20,7 @@ import 'delivery_queue.dart';
 import 'read_positions.dart';
 import 'spaces.dart';
 import 'sandboxes.dart';
+import 'avatars.dart';
 part 'content_state.dart';
 
 class NekodotClient extends ChangeNotifier {
@@ -35,6 +36,7 @@ class NekodotClient extends ChangeNotifier {
   late final deliveries = DeliveryQueue(this);
   late final spaces = SpaceStore(this);
   late final sandboxes = SandboxStore(account);
+  late final avatars = AvatarStore(account);
   final contentRefresh = ValueNotifier<int>(0);
   final reading = ReadPositions();
   late final RelayTransport connection;
@@ -455,16 +457,7 @@ class NekodotClient extends ChangeNotifier {
     var seq = reading.latest(selectedNodeId!, conversationId);
     final latest = node.latest[conversationId];
     for (final message in [?latest, ...?node.messages[conversationId]]) {
-      if (message.author.type != 'user' &&
-          message.status != 'streaming' &&
-          const {
-            'text',
-            'approval',
-            'question',
-            'system',
-            'secret',
-          }.contains(message.kind) &&
-          message.seq > seq) {
+      if (message.isUnreadReply && message.seq > seq) {
         seq = message.seq;
       }
     }
@@ -473,21 +466,29 @@ class NekodotClient extends ChangeNotifier {
 
   void _rememberIncoming(String nodeId, Iterable<ChatMessage> messages) {
     for (final message in messages) {
-      if (message.author.type != 'user' &&
-          message.status != 'streaming' &&
-          const {
-            'text',
-            'approval',
-            'question',
-            'system',
-            'secret',
-          }.contains(message.kind)) {
+      if (message.isUnreadReply) {
+        if (nodeId == selectedNodeId &&
+            visibleConversation == message.conversationId &&
+            connection.active) {
+          unawaited(
+            reading.viewed(nodeId, message.conversationId, message.seq),
+          );
+        }
         unawaited(
           reading.received(nodeId, message.conversationId, message.seq),
         );
       }
     }
   }
+
+  bool hasUnread(String conversationId) =>
+      !(visibleConversation == conversationId && connection.active) &&
+      (node.activities[conversationId]?.state ?? 'idle') == 'idle' &&
+      reading.unread(
+        selectedNodeId!,
+        conversationId,
+        incomingSequence(conversationId),
+      );
 
   Future<void> send(String conversationId, String text) async {
     await rpc('messages.send', {

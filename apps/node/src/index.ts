@@ -13,7 +13,6 @@ import { NodeApplication } from './app';
 import { NodeUpdater } from './updater';
 import { bridgeEndpoint } from './bridge';
 import { nodeVersion, releaseKey, isRelease } from './release';
-import { NodeUsage } from './usage';
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -45,7 +44,6 @@ async function main() {
       app?: NodeApplication;
       updater?: NodeUpdater;
       connection?: ReturnType<typeof connectRelay>;
-      usage?: NodeUsage;
     } = {};
     const bridge = bridgeEndpoint(home);
     const runtime = new ManagedHermes({
@@ -71,7 +69,6 @@ async function main() {
         report('stopping');
         parts.updater?.close();
         parts.connection?.close();
-        await parts.usage?.close();
         await parts.app?.close();
         await runtime.close();
       })());
@@ -102,7 +99,7 @@ async function main() {
     await runtime.start();
     const app = new NodeApplication(home, runtime, desktop);
     parts.app = app;
-    const usage = (parts.usage = new NodeUsage(app.database, runtime));
+    const usage = app.usage;
     usage.onError = (message) => log.error({ service: 'nekodot-node', message });
     app.routines.onError = (message) => log.error({ service: 'nekodot-node', message });
     app.workplaces.onError = (message) => log.error({ service: 'nekodot-node', message });

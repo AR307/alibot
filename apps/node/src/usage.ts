@@ -102,9 +102,9 @@ export class NodeUsage {
   }
 
   private async collect() {
-    for (const bot of this.database.allBots()) {
+    for (const bot of this.database.bots()) {
       let more = true;
-      while (more && this.connected) {
+      while (more && this.connected && this.database.bot(bot.botId)?.archived === false) {
         const key = 'usage-cursor:' + bot.botId;
         const after = this.database.setting<number>(key) ?? 0;
         const result = await runProfileCommand(

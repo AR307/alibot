@@ -46,6 +46,7 @@ class _AppsBodyState extends State<AppsBody> {
           .toList();
       return PluginCatalog(
         scroll: scroll,
+        backToTopLabel: c.tr('回到顶部', 'Back to top'),
         loading: snapshot.connectionState != ConnectionState.done,
         count: rows.length,
         search: TextField(

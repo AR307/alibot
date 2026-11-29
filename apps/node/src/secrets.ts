@@ -96,7 +96,11 @@ export class BotSecrets {
   }
   async recover() {
     for (const request of this.requests().filter(
-      (r) => !r.saved && r.vaultId && (['redelivery', 'failed'].includes(r.state) || r.completed),
+      (r) =>
+        this.db.bot(r.botId)?.archived === false &&
+        !r.saved &&
+        r.vaultId &&
+        (['redelivery', 'failed'].includes(r.state) || r.completed),
     )) {
       await this.hermes.management.rpc('vault.remove', {
         profile: request.botId,

@@ -18,6 +18,16 @@ import 'secrets.dart';
 import 'work.dart';
 import 'spaces.dart';
 
+String _reviewNotice(NekodotClient c, String raw) {
+  final skill = RegExp(
+    r"Skill ['‘]([^'’]+)['’] (?:patched|created|rewritten|updated)",
+  ).firstMatch(raw);
+  if (skill != null) {
+    return c.tr('已更新技能「${skill[1]}」', 'Updated skill “${skill[1]}”');
+  }
+  return c.tr('已完成学习回顾', 'Learning review complete');
+}
+
 /// One line of a bubble is a pill; longer bubbles keep the same round corners.
 double _bubbleRadius(BuildContext context) =>
     context.tone.glass ? 18 : Tone.r16;
@@ -87,7 +97,10 @@ class _MessageTileState extends State<MessageTile> {
         '/stop' =>
           raw == 'Stop requested' ? c.tr('已请求停止', 'Stop requested') : raw,
         '/save' => c.tr('已保存会话', 'Session saved'),
-        '' => raw,
+        '' =>
+          m.messageId.startsWith('native-review:')
+              ? _reviewNotice(c, raw)
+              : raw,
         _ => c.tr('已执行 $command', 'Executed $command'),
       };
       return Column(

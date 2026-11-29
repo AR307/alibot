@@ -637,12 +637,14 @@ class _HomePageState extends State<HomePage> {
     );
     final small = text.labelSmall?.copyWith(height: 16 / 12);
     return MouseRegion(
+      key: ValueKey('hover-$id'),
       onEnter: (_) => setState(() => hovered = id),
-      onExit: (_) => setState(() => hovered = null),
+      onExit: (_) {
+        if (hovered == id) setState(() => hovered = null);
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 1),
-        child: AnimatedContainer(
-          duration: Motion.tint,
+        child: Container(
           decoration: ShapeDecoration(
             // Hover is flat and immediate; the chosen row is marked behind.
             color: !glass && !selected && hovered == id
@@ -733,11 +735,7 @@ class _HomePageState extends State<HomePage> {
     final lastAt = lastActivity(id);
     // Something in there is waiting for your answer.
     final waiting = c.node.flows[id]?.state == 'waiting';
-    final unread = c.reading.unread(
-      c.selectedNodeId!,
-      id,
-      c.incomingSequence(id),
-    );
+    final unread = c.hasUnread(id);
     final size = tone.glass ? 44.0 : 36.0;
     Widget dot(String key) => Container(
       key: ValueKey('$key-$id'),
@@ -1050,12 +1048,7 @@ class _HomePageState extends State<HomePage> {
         bool needs(Json x) {
           final id = x['conversationId'] as String;
           return c.node.flows[id]?.state == 'waiting' ||
-              (c.selectedNodeId != null &&
-                  c.reading.unread(
-                    c.selectedNodeId!,
-                    id,
-                    c.incomingSequence(id),
-                  ));
+              (c.selectedNodeId != null && c.hasUnread(id));
         }
 
         final waitingCount = active.where(needs).length;

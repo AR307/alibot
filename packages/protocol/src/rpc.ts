@@ -596,7 +596,23 @@ export const rpcContracts = {
     }),
     result: z.strictObject({ bot: botSchema }),
   },
-  'bots.archive': { params: z.strictObject({ botId: botSchema.shape.botId }), result: empty },
+  'bots.delete': { params: z.strictObject(botTarget), result: empty },
+  'recycle.list': {
+    params: empty,
+    result: z.strictObject({
+      entries: z.array(
+        z.strictObject({
+          bot: botSchema,
+          deletedAt: z.iso.datetime(),
+          expiresAt: z.iso.datetime(),
+          messageCount: z.number().int().nonnegative(),
+          files: z.array(z.strictObject({ fileId: z.string(), name: z.string() })),
+          routines: z.array(z.strictObject({ routineId: z.string(), name: z.string() })),
+        }),
+      ),
+    }),
+  },
+  'recycle.restore': { params: z.strictObject(botTarget), result: empty },
   'bots.permissions.get': {
     params: z.strictObject({ botId: botSchema.shape.botId }),
     result: z.strictObject({ mode: approvalModeSchema }),

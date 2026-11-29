@@ -86,7 +86,7 @@ export class NativeActivity {
             replay_epoch: cursor?.epoch ?? session.replayEpoch,
             last_sequence: cursor?.sequence ?? session.lastSequence,
           });
-          if (this.closed) return;
+          if (this.closed || this.database.bot(bot.botId)?.archived !== false) return;
           for (const frame of replay.events) {
             if (this.relevant(frame)) {
               this.onAdmission(session, frame, attachment.replayEpoch);
@@ -119,6 +119,18 @@ export class NativeActivity {
       'message.complete',
       'review.summary',
     ].includes(frame.type);
+  }
+  async detach(botId: string) {
+    await this.polling;
+    const gateway = this.hermes.gateway(botId),
+      listener = this.listeners.get(gateway);
+    if (listener) gateway.listeners.delete(listener);
+    this.listeners.delete(gateway);
+    for (const [id, session] of this.scopes)
+      if (session.botId === botId) {
+        this.scopes.delete(id);
+        this.attached.delete(id);
+      }
   }
   async close() {
     this.closed = true;
