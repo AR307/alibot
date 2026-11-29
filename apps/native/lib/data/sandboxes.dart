@@ -143,8 +143,8 @@ class SandboxStore extends ChangeNotifier {
   final _offlineSince = <String, DateTime>{}, _woken = <String, DateTime>{};
 
   /// Every minute: a computer in one of these sandboxes that has been offline
-  /// for two minutes is woken, at most once in ten minutes. On Vercel this is
-  /// how a sandbox comes back after its session reached the plan's limit.
+  /// for two minutes is woken, at most once in ten minutes. This is how a
+  /// sandbox that paused at the end of its active run comes back.
   void keep(Map<String, NodeData> nodes) {
     _keeper?.cancel();
     _keeper = Timer.periodic(
@@ -229,7 +229,6 @@ class SandboxInstall extends ChangeNotifier {
 
   Future<void> run({
     required String name,
-    required SandboxSize size,
     required Map<String, String> credentials,
   }) async {
     final account = store.account;
@@ -238,7 +237,7 @@ class SandboxInstall extends ChangeNotifier {
     };
     try {
       _to(SandboxStep.create);
-      final id = await host.create(sandboxName(), size);
+      final id = await host.create(sandboxName());
       record = SandboxRecord(
         provider: host.provider,
         id: id,
@@ -313,19 +312,10 @@ class SandboxInstall extends ChangeNotifier {
     throw SandboxError(_stopped ? 'stopped' : 'install_timeout');
   }
 
-  /// Why the installer failed, from its last lines. A Daytona sandbox that
-  /// cannot reach the Relay at all is most likely held back by its account
-  /// tier, which only lets essential services through.
-  String _installFailure() {
-    final relay = store.account.origin.host;
-    if (host.provider == 'daytona' &&
-        log.contains('curl:') &&
-        (log.contains(relay) || !log.contains('First installation'))) {
-      return 'daytona_network';
-    }
-    return log.split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ??
-        'install_failed';
-  }
+  /// Why the installer failed: the last line it wrote.
+  String _installFailure() =>
+      log.split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ??
+      'install_failed';
 
   /// The id of the computer that came online since [before], within 5 minutes.
   Future<String> _newNode(Set<String> before) async {

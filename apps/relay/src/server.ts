@@ -13,8 +13,6 @@ import type { SmtpConfiguration } from './email';
 import { registerReleases, relayRelease } from './releases';
 import { Billing, type BillingOptions } from './billing/billing';
 import { HostedSandboxes } from './billing/sandboxes';
-import { AccountConnectors } from './connectors/service';
-import { ComposioConnectorProvider } from './connectors/composio';
 
 export interface RelayOptions {
   dataDir: string;
@@ -28,7 +26,6 @@ export interface RelayOptions {
   firebaseCredentials?: string;
   smtp?: SmtpConfiguration;
   trustedProxy?: string[];
-  composioApiKey?: string;
   /** Charging for hosted services, when nekodot's Alipay app and prices are configured. */
   billing?: BillingOptions;
   /** Google and GitHub sign-in, each only when its client is configured. */
@@ -40,11 +37,6 @@ export async function createRelay(options: RelayOptions) {
     logger: options.logger ? { redact: ['req.headers.authorization'] } : false,
   });
   const database = new RelayDatabase(options.dataDir);
-  const connectors = new AccountConnectors(
-    database,
-    options.composioApiKey ? new ComposioConnectorProvider(options.composioApiKey) : undefined,
-    options.publicUrl,
-  );
   await app.register(cors, {
     origin: options.clientOrigins ?? [],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -82,11 +74,9 @@ export async function createRelay(options: RelayOptions) {
         ? latestNodeRelease(options.distributionDirectory, app.log)
         : Promise.resolve(undefined),
     options.publicUrl,
-    connectors,
   );
   const tunnels = registerTunnels(app, database, auth.authenticate, routing);
   routing.usage.register(app, auth.authenticate, routing);
-  connectors.register(app, auth.authenticate);
   const billing = options.billing ? new Billing(database, options.billing) : undefined;
   billing?.register(app, auth.authenticate);
   if (billing && options.billing)
@@ -118,5 +108,5 @@ export async function createRelay(options: RelayOptions) {
     routing.close();
   });
   app.addHook('onClose', async () => database.db.close());
-  return { app, database, routing, connectors };
+  return { app, database, routing };
 }

@@ -53,7 +53,7 @@ Space records sync through your Node. Downloaded pages and cached records remain
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Models         | Select a source and model for each Dot; use the model catalog and supported reasoning controls.                                         |
 | Files          | Attach files and images; read Markdown, PDF and supported Office documents inside the app.                                              |
-| Plugin center  | Manage Skills, plugins, MCP servers and account connectors. Connector access requires your authorization.                               |
+| Plugin center  | Manage Skills, plugins and MCP servers; connect apps through their official MCP servers with your own keys.                             |
 | Memory         | Edit Dot memory and instructions; share your account-level user memory across your computers.                                           |
 | Routines       | Schedule tasks or trigger them through Webhooks; inspect runs and follow up on their results.                                           |
 | Secret handoff | Enter credentials in encrypted chat cards. The Dot receives a reference; reusable credentials stay scoped to that Dot and approved use. |

@@ -27,7 +27,6 @@ import { BotVoice } from './voice';
 import { ExecutionFlows } from './flow';
 import { Spaces } from './spaces';
 import { Workplaces } from './workplaces';
-import { NodeConnectors } from './connectors';
 import { BackgroundJobs } from './jobs';
 
 export class NodeApplication {
@@ -49,7 +48,6 @@ export class NodeApplication {
     // Desktop state is retained on probe failure; desktop.status retries the probe.
     if (this.desktop) void this.desktopControl.refresh().catch(() => {});
     await this.execution.resume();
-    await this.connectors.recover();
     this.jobs.resume();
   }
   async close() {
@@ -87,7 +85,6 @@ export class NodeApplication {
   readonly flow: ExecutionFlows;
   readonly spaces: Spaces;
   readonly workplaces: Workplaces;
-  readonly connectors: NodeConnectors;
 
   onEvent: (event: PersistedEvent) => void = () => {};
   onLive: (event: LiveEvent) => void = () => {};
@@ -105,14 +102,6 @@ export class NodeApplication {
     this.routines = new Routines(this.database, hermes, this.notifications);
     this.secrets = new BotSecrets(this.database, hermes);
     this.spaces = new Spaces(this.database, hermes);
-    this.connectors = new NodeConnectors(this.database, hermes);
-    this.routines.onConnector = (input) => this.connectors.local(input);
-    this.connectors.onRequest = (request) =>
-      this.notifications.send({
-        notificationId: 'connector:' + request.requestId,
-        conversationId: request.conversationId,
-        kind: 'question',
-      });
     this.routines.onSpace = (input) => this.spaces.local(input);
     this.workplaces = new Workplaces(this.database, hermes);
     this.routines.onSandbox = (input) => this.workplaces.local(input);
@@ -170,7 +159,6 @@ export class NodeApplication {
       this.flow,
       this.notifications,
       (event) => this.onLive(event),
-      this.connectors,
     );
     this.jobs = new BackgroundJobs(this.database, this.hermes, this.secrets, (event) =>
       this.onLive(event),

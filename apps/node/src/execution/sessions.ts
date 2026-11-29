@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { projectGatewayEvent } from '../hermes/events';
 import { RunMessages } from './messages';
 import { BotSecrets } from '../secrets';
-import type { NodeConnectors } from '../connectors';
 import type { LiveEvent, Message, RpcParams } from '@nekodot/protocol';
 import { NodeDatabase, type RunRecord } from '../database';
 import type { HermesRuntime } from '../hermes/runtime';
@@ -66,12 +65,8 @@ export class ConversationExecution {
     private readonly flow: ExecutionFlows,
     private readonly notifications: Notifications,
     onLive: (event: LiveEvent) => void,
-    private readonly connectors?: NodeConnectors,
   ) {
     this.onLive = onLive;
-    if (this.connectors)
-      this.connectors.onContinue = (request, submissionId, text) =>
-        this.continueInSession(request, submissionId, text);
     this.routines.onExecution = async (routine, execution, conversationId, prompts, generation) => {
       const run = this.routineRun(routine, execution, conversationId, generation);
       if (['completed', 'failed', 'cancelled'].includes(execution.state)) {
@@ -85,7 +80,6 @@ export class ConversationExecution {
               : 'failed',
         );
         this.end(run);
-        await this.connectors?.settled();
       } else {
         await this.controls.restoreNativePrompts(run, prompts);
         this.publishActivity(run);
@@ -1101,7 +1095,6 @@ export class ConversationExecution {
         )
       : this.current(conversationId);
     if (runId && !run) return {};
-    this.connectors?.cancel(conversationId);
     if (run?.background === 'cron' && run.runId && run.sessionId) {
       await this.hermes.gateway(run.botId).rpc('cron.cancel', {
         session_id: run.sessionId,
@@ -1259,8 +1252,6 @@ export class ConversationExecution {
           kind: status === 'completed' ? 'completed' : 'failed',
         });
     }
-    // An account authorized during this turn continues once the turn is over.
-    await this.connectors?.settled();
   }
 
   private async finishInterrupted(run: RunRecord, text: string) {

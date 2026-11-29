@@ -8,8 +8,6 @@ import '../ui/design.dart';
 
 /// The providers, as people know them.
 String sandboxProviderName(String provider) => switch (provider) {
-  'vercel' => 'Vercel Sandbox',
-  'daytona' => 'Daytona',
   'hosted' => 'nekodot',
   _ => 'Agent Sandbox',
 };
@@ -94,7 +92,7 @@ class _SandboxSetupPageState extends State<SandboxSetupPage> {
       install = next;
     });
     widget.onStage(1);
-    next.run(name: computer, size: SandboxSize.standard, credentials: given);
+    next.run(name: computer, credentials: given);
   }
 
   /// Back to the form; a sandbox that was made is deleted first.

@@ -201,7 +201,6 @@ class _RunLocationPageState extends State<RunLocationPage> {
                     key: const ValueKey('run-sandbox'),
                     leading: const Icon(Symbols.cloud),
                     title: Text(c.tr('云沙箱', 'Cloud sandbox')),
-                    subtitle: const Text('Daytona, Vercel Sandbox'),
                     trailing: const Icon(Symbols.chevron_right),
                     onTap: () => setState(() => way = 'sandbox'),
                   ),

@@ -104,7 +104,7 @@ class AliyunSandboxHost implements SandboxHost {
 
   /// The size comes from the template.
   @override
-  Future<String> create(String name, SandboxSize size) async {
+  Future<String> create(String name) async {
     final sandbox = await _call('POST', 'sandboxes', {
       'templateID': template,
       'timeout': activeSeconds,

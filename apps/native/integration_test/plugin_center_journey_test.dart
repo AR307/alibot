@@ -14,11 +14,9 @@ import 'package:nekodot_native/features/extensions.dart';
 import 'package:nekodot_native/platform/desktop.dart';
 import 'package:nekodot_native/ui/design.dart';
 
-import 'connectors_journey_test.dart' as connectors;
 import 'local_desktop_journey_test.dart' show MemoryVault;
 
 void main() {
-  connectors.main();
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('plugin center across real profiles, catalogs and MCP', (
     tester,

@@ -38,9 +38,6 @@ export const envelopeSchema = z
       'usage.ack',
       'usage.refresh',
       'usage.refreshed',
-      'connectors.req',
-      'connectors.res',
-      'connectors.changed',
       'pairing.req',
       'pairing.res',
     ]),
@@ -49,10 +46,7 @@ export const envelopeSchema = z
     payload: z.unknown(),
   })
   .superRefine((value, ctx) => {
-    if (
-      ['rpc.res', 'memory.user.res', 'connectors.res', 'pairing.res'].includes(value.type) &&
-      !value.replyTo
-    )
+    if (['rpc.res', 'memory.user.res', 'pairing.res'].includes(value.type) && !value.replyTo)
       ctx.addIssue({
         code: 'custom',
         path: ['replyTo'],

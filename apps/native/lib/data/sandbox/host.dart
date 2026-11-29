@@ -4,20 +4,8 @@ import 'package:http/http.dart' as http;
 
 import '../account.dart';
 import 'aliyun.dart';
-import 'daytona.dart';
-import 'vercel.dart';
 
-/// How big a sandbox is. Both sizes fit Daytona (up to 4 CPUs and 8 GB) and
-/// Vercel Sandbox (memory must be 2 GB per CPU).
-enum SandboxSize {
-  standard(cpu: 2, memoryGb: 4),
-  large(cpu: 4, memoryGb: 8);
-
-  final int cpu, memoryGb;
-  const SandboxSize({required this.cpu, required this.memoryGb});
-}
-
-/// Where a sandbox stands, the same words for both providers.
+/// Where a sandbox stands.
 enum SandboxState { running, starting, stopped, gone, failed }
 
 class CommandResult {
@@ -41,7 +29,7 @@ abstract class SandboxHost {
   String get provider;
 
   /// Makes a sandbox and returns its id once it can run commands.
-  Future<String> create(String name, SandboxSize size);
+  Future<String> create(String name);
   Future<SandboxState> state(String id);
 
   /// Brings a stopped sandbox back and returns once it can run commands.
@@ -72,19 +60,6 @@ SandboxHost sandboxHost(
   'aliyun' => AliyunSandboxHost(
     apiKey: credentials['apiKey']!,
     region: credentials['region']!,
-    transport: transport,
-    poll: poll,
-  ),
-  'daytona' => DaytonaHost(
-    apiKey: credentials['apiKey']!,
-    transport: transport,
-    poll: poll,
-  ),
-  'vercel' => VercelHost(
-    token: credentials['token']!,
-    teamId: credentials['teamId']!,
-    projectId: credentials['projectId']!,
-    session: Duration(minutes: int.parse(credentials['sessionMinutes']!)),
     transport: transport,
     poll: poll,
   ),

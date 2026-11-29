@@ -6,7 +6,6 @@ import { NodeDatabase, type RunRecord } from '../database';
 import { FileLibrary } from '../files';
 import { Notifications } from '../notifications';
 import { ExecutionFlows } from '../flow';
-import { connectorApprovalContent } from '../connectors';
 import { approvalCommand } from '../workplaces';
 
 import type { RunControls } from './controls';
@@ -204,7 +203,6 @@ export class RunEvents {
           ...(event.choices ? { choices: event.choices as ApprovalChoice[] } : {}),
           prompt: event.description ?? event.command ?? 'Approval required',
           ...(approvalCommand(event.command) ? { command: event.command } : {}),
-          ...connectorApprovalContent(event.command, event.description),
         },
       };
       run.state = 'waiting_approval';

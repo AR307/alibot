@@ -131,7 +131,6 @@ async function main() {
         return app.handle(request);
       },
       userMemory: app.userMemory,
-      connectors: app.connectors,
       workplaces: app.workplaces,
       routines: app.routines,
       usage,

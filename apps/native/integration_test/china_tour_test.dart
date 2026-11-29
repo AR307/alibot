@@ -219,6 +219,14 @@ void main() {
 
     // ---------- a computer in a cloud sandbox ----------
     await show(RunLocationPage(client: c));
+    await until(
+      'adding a computer offers a cloud sandbox with no foreign provider',
+      () =>
+          byKey('run-sandbox').evaluate().isNotEmpty &&
+          find.textContaining('Daytona').evaluate().isEmpty &&
+          find.textContaining('Vercel').evaluate().isEmpty,
+    );
+    await shot('10-run-location');
     await tester.tap(byKey('run-sandbox'));
     await run(const Duration(milliseconds: 900));
     await until(
@@ -227,7 +235,7 @@ void main() {
           byKey('sandbox-create').evaluate().isNotEmpty &&
           byKey('sandbox-aliyun-key').evaluate().isEmpty,
     );
-    await shot('10-sandbox-hosted');
+    await shot('11-sandbox-hosted');
     await tester.tap(find.text('我的阿里云'));
     await run(const Duration(milliseconds: 600));
     await until(
@@ -236,7 +244,7 @@ void main() {
           byKey('sandbox-aliyun-key').evaluate().isNotEmpty &&
           byKey('sandbox-region').evaluate().isNotEmpty,
     );
-    await shot('11-sandbox-aliyun');
+    await shot('12-sandbox-aliyun');
 
     // ---------- connectors: apps' own official MCP servers ----------
     if (bot.isEmpty) {
@@ -258,7 +266,7 @@ void main() {
             byKey('app-dingtalk').evaluate().isNotEmpty &&
             byKey('app-tencent-docs').evaluate().isNotEmpty,
       );
-      await shot('12-apps');
+      await shot('13-apps');
       await tester.tap(byKey('app-amap'));
       await run(const Duration(milliseconds: 900));
       await until(
@@ -267,7 +275,7 @@ void main() {
             byKey('app-credential').evaluate().isNotEmpty &&
             byKey('app-bot-${bot['botId']}').evaluate().isNotEmpty,
       );
-      await shot('13-app-amap');
+      await shot('14-app-amap');
       // A stand-in key: Hermes stores the server; Amap itself is not called.
       await tester.enterText(byKey('app-credential'), 'nekodot-qa-key');
       await tester.tap(byKey('app-connect'));
@@ -285,14 +293,13 @@ void main() {
         // The stand-in key is not a secret; the address shows what Hermes keeps.
         'url': '${server?['url']}',
         'passed':
-            server != null &&
-            '${server['url']}' == 'https://mcp.amap.com',
+            server != null && '${server['url']}' == 'https://mcp.amap.com',
       });
       await run(const Duration(milliseconds: 1200));
-      await shot('14-apps-connected');
+      await shot('15-apps-connected');
       await tester.tap(byKey('app-amap'));
       await run(const Duration(milliseconds: 900));
-      await shot('15-app-amap-connected');
+      await shot('16-app-amap-connected');
       await tester.tap(byKey('app-disconnect'));
       var gone = false;
       for (var i = 0; i < 60 && !gone; i++) {

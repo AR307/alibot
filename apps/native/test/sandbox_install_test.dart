@@ -69,7 +69,7 @@ class FakeHost implements SandboxHost {
   Object? refuse;
 
   @override
-  Future<String> create(String name, SandboxSize size) async {
+  Future<String> create(String name) async {
     if (refuse != null) throw refuse!;
     return 'sb-$name';
   }
@@ -137,7 +137,7 @@ void main() {
     final relay = FakeRelay();
     final store = SandboxStore(relay.account);
     await store.load('u1');
-    final host = FakeHost('daytona');
+    final host = FakeHost('aliyun');
     final install = SandboxInstall(
       store,
       host,
@@ -153,8 +153,7 @@ void main() {
     });
     await install.run(
       name: "Dot's box",
-      size: SandboxSize.standard,
-      credentials: {'apiKey': 'dt-key'},
+      credentials: {'apiKey': 'sandbox-key', 'region': 'cn-hangzhou'},
     );
     expect(install.error, '');
     expect(steps, [
@@ -176,30 +175,28 @@ void main() {
     // Saved on this device, with its key, for this account only.
     final again = SandboxStore(relay.account);
     await again.load('u1');
-    expect(again.records.single.credentials, {'apiKey': 'dt-key'});
+    expect(again.records.single.credentials, {
+      'apiKey': 'sandbox-key',
+      'region': 'cn-hangzhou',
+    });
     expect(again.records.single.nodeId, 'new');
     await again.load('someone-else');
     expect(again.records, isEmpty);
   });
 
-  test('a failed installation says why, and a blocked Daytona says it is the tier', () async {
-    Future<SandboxInstall> fail(
-      String provider,
-      String log, {
-      Object? refuse,
-    }) async {
+  test('a failed installation says why', () async {
+    Future<SandboxInstall> fail(String log, {Object? refuse}) async {
       final relay = FakeRelay();
       final store = SandboxStore(relay.account);
       await store.load('u1');
-      final host = FakeHost(provider)
+      final host = FakeHost('aliyun')
         ..exitFile = '6'
         ..log = log
         ..refuse = refuse;
       final install = SandboxInstall(store, host, poll: Duration.zero);
       await install.run(
         name: 'Box',
-        size: SandboxSize.standard,
-        credentials: {'apiKey': 'k'},
+        credentials: {'apiKey': 'k', 'region': 'cn-hangzhou'},
       );
       expect(install.step, SandboxStep.failed);
       return install;
@@ -207,20 +204,11 @@ void main() {
 
     expect(
       (await fail(
-        'daytona',
-        "curl: (56) CONNECT tunnel failed, response 403",
-      )).error,
-      'daytona_network',
-    );
-    expect(
-      (await fail(
-        'vercel',
         'First installation can take several minutes.\nNo space left on device',
       )).error,
       'No space left on device',
     );
     final refused = await fail(
-      'daytona',
       '',
       refuse: SandboxError('Invalid API key', 401),
     );
@@ -230,12 +218,12 @@ void main() {
 
   test('wakes a computer that has been offline for two minutes, not more often than every ten', () async {
     final relay = FakeRelay();
-    final host = FakeHost('vercel');
+    final host = FakeHost('aliyun');
     final store = SandboxStore(relay.account, makeHost: (_, _) => host);
     await store.load('u1');
     await store.save(
       const SandboxRecord(
-        provider: 'vercel',
+        provider: 'aliyun',
         id: 'nekodot-a',
         name: 'Box',
         credentials: {},
