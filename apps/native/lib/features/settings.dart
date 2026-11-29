@@ -16,6 +16,7 @@ import '../ui/design.dart';
 import 'updates.dart';
 import 'user_memory.dart';
 import 'statistics.dart';
+import 'balance.dart';
 import 'source_models.dart';
 
 /// The parts of settings in order: id, title and icon. The page and the list
@@ -498,6 +499,10 @@ class _SourcesPageState extends State<SourcesPage> {
               .where((s) => s['baseUrl'] == bailianBaseUrl)
               .firstOrNull;
           custom.remove(bailian);
+          final hosted = custom
+              .where((s) => '${s['baseUrl']}'.endsWith(hostedPath))
+              .firstOrNull;
+          custom.remove(hosted);
           return PageList(
             children: [
               PanelGroup(
@@ -516,6 +521,22 @@ class _SourcesPageState extends State<SourcesPage> {
                           bailian: true,
                         ),
                         row: 'source:bailian',
+                      );
+                      reload();
+                    },
+                  ),
+                  ListTile(
+                    key: const ValueKey('source-hosted'),
+                    selected: MasterDetail.shows(context, 'source:hosted'),
+                    title: Text(
+                      widget.client.tr('nekodot 托管', 'nekodot hosted'),
+                    ),
+                    trailing: StatusDot(on: hosted?['ready'] == true),
+                    onTap: () async {
+                      await pushPage(
+                        context,
+                        HostedSourcePage(client: widget.client, source: hosted),
+                        row: 'source:hosted',
                       );
                       reload();
                     },

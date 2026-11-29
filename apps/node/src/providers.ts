@@ -24,6 +24,8 @@ import type { NativeAdmission } from './execution/types';
 
 /** Alibaba Cloud Model Studio's OpenAI-compatible endpoint; web search goes with its key. */
 export const bailianBaseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+/** nekodot's hosted Model Studio on the Relay, charged to the account's balance. */
+const hostedPath = '/api/hosted/v1';
 
 interface NativeEndpoint {
   id: string;
@@ -152,7 +154,7 @@ export class Providers {
       },
     });
     if (previous) await this.reapply(previous.sourceId);
-    if (input.baseUrl === bailianBaseUrl)
+    if (input.baseUrl === bailianBaseUrl || input.baseUrl.endsWith(hostedPath))
       for (const profile of [
         'default',
         ...this.database
@@ -164,19 +166,41 @@ export class Providers {
     return this.source('custom:' + id);
   }
 
-  /** Web search runs on Model Studio with the key of its source, in every profile. */
+  /**
+   * Web search runs on Model Studio in every profile: with the Model Studio source's key, or
+   * through nekodot's hosted search, charged to the account, when only the hosted source is set.
+   */
   private async useSearch(profile: string) {
-    const key = await this.bailianKey();
+    const own = await this.sourceKey((url) => url === bailianBaseUrl);
+    const hosted = own ? undefined : await this.hostedSource();
+    const key = own ?? hosted?.key;
     if (!key) return;
     await this.saveSecret(profile, 'BAILIAN_SEARCH_KEY', key);
-    await this.saveSecret(profile, 'BAILIAN_SEARCH_URL', bailianSearchUrl);
+    await this.saveSecret(
+      profile,
+      'BAILIAN_SEARCH_URL',
+      hosted ? hosted.baseUrl.replace(/\/v1$/, '/mcps/WebSearch/mcp') : bailianSearchUrl,
+    );
     await this.saveConfig(profile, { web: { search_backend: 'bailian' } });
   }
 
   /** The key of the Model Studio source, when there is one. */
-  async bailianKey(): Promise<string | undefined> {
+  bailianKey() {
+    return this.sourceKey((url) => url === bailianBaseUrl);
+  }
+
+  private async hostedSource() {
     const source = (await this.list()).sources.find(
-      (entry) => entry.kind === 'custom' && entry.baseUrl === bailianBaseUrl && entry.ready,
+      (entry) => entry.kind === 'custom' && !!entry.baseUrl?.endsWith(hostedPath) && entry.ready,
+    );
+    const key = await this.sourceKey((url) => url.endsWith(hostedPath));
+    return source && key ? { baseUrl: source.baseUrl!, key } : undefined;
+  }
+
+  private async sourceKey(matches: (baseUrl: string) => boolean): Promise<string | undefined> {
+    const source = (await this.list()).sources.find(
+      (entry) =>
+        entry.kind === 'custom' && !!entry.baseUrl && matches(entry.baseUrl) && entry.ready,
     );
     if (!source) return undefined;
     const entry = (await this.config('default')).providers?.[source.provider];

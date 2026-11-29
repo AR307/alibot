@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 /// and optical size come from the icon theme.
 abstract final class Symbols {
   static const _family = 'Material Symbols';
+  static const account_balance_wallet = IconData(0xe850, fontFamily: _family);
   static const account_tree = IconData(0xe97a, fontFamily: _family);
   static const add = IconData(0xe145, fontFamily: _family);
   static const add_to_queue = IconData(0xe05c, fontFamily: _family);
@@ -47,10 +48,7 @@ abstract final class Symbols {
   static const desktop_windows = IconData(0xe30c, fontFamily: _family);
   static const dns = IconData(0xe875, fontFamily: _family);
   static const download = IconData(0xf090, fontFamily: _family);
-  static const drive_file_rename_outline = IconData(
-    0xe9a2,
-    fontFamily: _family,
-  );
+  static const drive_file_rename_outline = IconData(0xe9a2, fontFamily: _family);
   static const edit = IconData(0xf097, fontFamily: _family);
   static const error = IconData(0xf8b6, fontFamily: _family);
   static const expand_less = IconData(0xe5ce, fontFamily: _family);
@@ -86,7 +84,6 @@ abstract final class Symbols {
   static const more_time = IconData(0xea5d, fontFamily: _family);
   static const mouse = IconData(0xe323, fontFamily: _family);
   static const my_location = IconData(0xe55c, fontFamily: _family);
-  static const network_check = IconData(0xe640, fontFamily: _family);
   static const notifications = IconData(0xe7f5, fontFamily: _family);
   static const open_in_browser = IconData(0xe89d, fontFamily: _family);
   static const open_in_full = IconData(0xf1ce, fontFamily: _family);

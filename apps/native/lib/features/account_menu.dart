@@ -52,12 +52,13 @@ class AccountQuick extends StatelessWidget {
 
   /// Closes the menu or sheet it is shown in.
   final VoidCallback close;
-  final VoidCallback onSettings, onStatistics, onSignOut;
+  final VoidCallback onSettings, onBalance, onStatistics, onSignOut;
   const AccountQuick({
     super.key,
     required this.client,
     required this.close,
     required this.onSettings,
+    required this.onBalance,
     required this.onStatistics,
     required this.onSignOut,
   });
@@ -216,6 +217,16 @@ class AccountQuick extends StatelessWidget {
               () {
                 close();
                 onSettings();
+              },
+              end: next,
+            ),
+            go(
+              'account-balance',
+              Symbols.account_balance_wallet,
+              c.tr('余额', 'Balance'),
+              () {
+                close();
+                onBalance();
               },
               end: next,
             ),

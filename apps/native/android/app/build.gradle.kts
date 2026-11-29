@@ -63,4 +63,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Alipay APP 支付, from Maven Central.
+    implementation("com.alipay.sdk:alipaysdk-android:15.8.35@aar")
 }

@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         UpdateInstaller.register(this, flutterEngine)
+        AlipayPay.register(this, flutterEngine)
         oauth = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.nekodot/oauth")
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.nekodot/lifecycle")
             .setMethodCallHandler { call, result ->

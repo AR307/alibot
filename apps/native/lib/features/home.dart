@@ -27,6 +27,7 @@ import 'space_mark.dart';
 import 'spaces.dart';
 import 'statistics.dart';
 import 'home_rail.dart';
+import 'balance.dart';
 
 class HomePage extends StatefulWidget {
   final NekodotClient client;
@@ -452,6 +453,7 @@ class _HomePageState extends State<HomePage> {
       client: c,
       close: close,
       onSettings: openSettings,
+      onBalance: () => openPage(context, BalancePage(client: c)),
       onStatistics: () => openPage(context, StatisticsPage(client: c)),
       onSignOut: signOut,
     );

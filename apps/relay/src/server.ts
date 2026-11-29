@@ -11,6 +11,7 @@ import { registerTunnels } from './tunnels';
 import { registerNotifications } from './notifications';
 import type { SmtpConfiguration } from './email';
 import { registerReleases, relayRelease } from './releases';
+import { Billing, type BillingOptions } from './billing/billing';
 import { AccountConnectors } from './connectors/service';
 import { ComposioConnectorProvider } from './connectors/composio';
 
@@ -27,6 +28,8 @@ export interface RelayOptions {
   smtp?: SmtpConfiguration;
   trustedProxy?: string[];
   composioApiKey?: string;
+  /** Charging for hosted services, when nekodot's Alipay app and prices are configured. */
+  billing?: BillingOptions;
   /** Google and GitHub sign-in, each only when its client is configured. */
   oauth?: OAuthProviders;
 }
@@ -83,6 +86,8 @@ export async function createRelay(options: RelayOptions) {
   const tunnels = registerTunnels(app, database, auth.authenticate, routing);
   routing.usage.register(app, auth.authenticate, routing);
   connectors.register(app, auth.authenticate);
+  const billing = options.billing ? new Billing(database, options.billing) : undefined;
+  billing?.register(app, auth.authenticate);
   routing.routines.register(app, routing.deliverRoutine);
   registerFileTransfer(app, auth.authenticate, routing.transfer, (userId, nodeId) =>
     database.owns(userId, nodeId),
