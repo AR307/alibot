@@ -1,7 +1,6 @@
-import { readFile, stat } from 'node:fs/promises';
-import { createReadStream, existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { nodeReleaseSchema } from '@nekodot/protocol';
 
 export async function latestNodeRelease(
@@ -19,7 +18,19 @@ export async function latestNodeRelease(
   }
 }
 
-export function registerDownloads(app: FastifyInstance, directory: string, publicUrl: string) {
+/**
+ * Downloads. The manifests and the installer template stay with the Relay; every file a client,
+ * node or sandbox downloads is in the Alibaba Cloud OSS bucket at [storage], at the same path it
+ * has in [directory], and the Relay sends clients there.
+ */
+export function registerDownloads(
+  app: FastifyInstance,
+  directory: string,
+  publicUrl: string,
+  storage: string,
+) {
+  const stored = (reply: FastifyReply, path: string) =>
+    reply.header('Cache-Control', 'no-store').redirect(storage.replace(/\/+$/, '') + '/' + path);
   app.get<{ Params: { version: string; file: string } }>(
     '/downloads/hermes/:version/:file',
     async (request, reply) => {
@@ -29,29 +40,15 @@ export function registerDownloads(app: FastifyInstance, directory: string, publi
         !/^(win32-x64|darwin-arm64|linux-x64)\.(json|tar\.gz)$/.test(file)
       )
         return reply.code(404).send();
-      const path = join(directory, 'hermes', version, file);
-      if (!existsSync(path)) return reply.code(404).send();
-      const { size } = await stat(path);
-      // Cache filling at the CDN can discard Range for these large runtime archives.
-      reply.header('Cache-Control', 'no-store');
-      reply.type(file.endsWith('.json') ? 'application/json' : 'application/gzip');
-      reply.header('Accept-Ranges', 'bytes');
-      const range = request.headers.range;
-      if (range) {
-        const match = /^bytes=(\d+)-(\d*)$/.exec(range);
-        const start = match ? Number(match[1]) : -1;
-        const end = match?.[2] ? Number(match[2]) : size - 1;
-        if (start < 0 || start >= size || end < start || end >= size)
-          return reply.code(416).header('Content-Range', `bytes */${size}`).send();
-        return reply
-          .code(206)
-          .header('Content-Range', `bytes ${start}-${end}/${size}`)
-          .header('Content-Length', end - start + 1)
-          .send(createReadStream(path, { start, end }));
-      }
-      return reply.header('Content-Length', size).send(createReadStream(path));
+      return stored(reply, `hermes/${version}/${file}`);
     },
   );
+  // The private Node runtime the installer sets up.
+  app.get<{ Params: { file: string } }>('/downloads/node/:file', async (request, reply) => {
+    if (!/^node-v\d+\.\d+\.\d+-linux-x64\.tar\.gz$/.test(request.params.file))
+      return reply.code(404).send();
+    return stored(reply, 'node/' + request.params.file);
+  });
   app.get('/downloads/nekodot-node.json', async (_request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const release = await latestNodeRelease(directory, app.log);
@@ -61,22 +58,8 @@ export function registerDownloads(app: FastifyInstance, directory: string, publi
         .send({ error: { code: 'not_found', message: 'No Node release published' } });
     return release;
   });
-  for (const [name, mime] of [
-    ['nekodot-windows-x64.exe', 'application/vnd.microsoft.portable-executable'],
-    ['nekodot-android-arm64.apk', 'application/vnd.android.package-archive'],
-  ] as const) {
-    app.get('/downloads/' + name, (_request, reply) => {
-      const path = join(directory, name);
-      if (!existsSync(path))
-        return reply.code(404).send({
-          error: { code: 'not_found', message: 'This client build has not been published' },
-        });
-      return reply
-        .header('Content-Disposition', `attachment; filename="${name}"`)
-        .type(mime)
-        .send(createReadStream(path));
-    });
-  }
+  for (const name of ['nekodot-windows-x64.exe', 'nekodot-android-arm64.apk', 'nekodot-node.cjs'])
+    app.get('/downloads/' + name, async (_request, reply) => stored(reply, name));
   app.get('/install.sh', async (_request, reply) => {
     const script = await readFile(join(directory, 'install.sh'), 'utf8');
     return reply
@@ -84,10 +67,4 @@ export function registerDownloads(app: FastifyInstance, directory: string, publi
       .type('text/x-shellscript; charset=utf-8')
       .send(script.replaceAll('__NEKODOT_RELAY_URL__', publicUrl.replace(/\/$/, '')));
   });
-  app.get('/downloads/nekodot-node.cjs', async (_request, reply) =>
-    reply
-      .header('Cache-Control', 'no-store')
-      .type('application/javascript; charset=utf-8')
-      .send(await readFile(join(directory, 'nekodot-node.cjs'))),
-  );
 }

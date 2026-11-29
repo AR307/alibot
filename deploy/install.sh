@@ -141,7 +141,7 @@ node_version=24.22.1
 node_root="$home/runtime/node-v$node_version-linux-x64"
 if [ ! -x "$node_root/bin/node" ]; then
   printf '%s\n' 'Installing private Node 24 runtime...'
-  curl -fSL --retry 3 --retry-delay 1 "https://nodejs.org/dist/v$node_version/node-v$node_version-linux-x64.tar.gz" \
+  curl -fSL --retry 3 --retry-delay 1 "$relay/downloads/node/node-v$node_version-linux-x64.tar.gz" \
     -o "$home/downloads/node-v$node_version-linux-x64.tar.gz"
   tar -xzf "$home/downloads/node-v$node_version-linux-x64.tar.gz" -C "$home/runtime"
 fi
@@ -155,8 +155,9 @@ export UV_CACHE_DIR="$home/cache/uv"
 mkdir -p "$home/cache" "$HERMES_HOME"
 if [ ! -e "$HERMES_HOME/cache" ]; then ln -s "$home/cache" "$HERMES_HOME/cache"; fi
 export NEKODOT_HERMES_API_PORT="$api_port"
-# Hermes's dependency resolver needs upload times, which some system pip mirrors omit.
-export UV_INDEX_URL='https://pypi.org/simple'
+# Hermes's dependency resolver needs upload times: the Tsinghua mirror serves them, the Aliyun
+# and Tencent mirrors do not.
+export UV_INDEX_URL='https://pypi.tuna.tsinghua.edu.cn/simple'
 if [ "$sandbox" = true ]; then
   # The app that made the sandbox keeps the pairing code alive itself.
   printf '%s\n' 'First installation can take several minutes.'
@@ -250,7 +251,7 @@ export NEKODOT_HERMES_LAUNCHER='$payload/bin/hermes'
 export NEKODOT_HERMES_RUNTIME='$HERMES_RUNTIME_DIR'
 export UV_CACHE_DIR='$UV_CACHE_DIR'
 export NEKODOT_HERMES_API_PORT='$api_port'
-export UV_INDEX_URL='https://pypi.org/simple'
+export UV_INDEX_URL='https://pypi.tuna.tsinghua.edu.cn/simple'
 export PATH='$node_root/bin':\$PATH
 bin='$home/bin'
 if [ "\${1:-}" = run ] && [ -f "\$bin/update-pending" ]; then

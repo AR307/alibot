@@ -19,6 +19,8 @@ export interface RelayOptions {
   jwtSecret: string;
   publicUrl: string;
   distributionDirectory?: string;
+  /** The public URL of the OSS bucket that holds every downloadable file. */
+  downloadsUrl?: string;
   logger?: boolean;
   clientOrigins?: string[];
   firebaseCredentials?: string;
@@ -86,9 +88,11 @@ export async function createRelay(options: RelayOptions) {
     database.owns(userId, nodeId),
   );
   app.get('/health', () => ({ service: 'nekodot-relay', status: 'ok', ...relayRelease }));
-  registerReleases(app, options.distributionDirectory);
-  if (options.distributionDirectory)
-    registerDownloads(app, options.distributionDirectory, options.publicUrl);
+  registerReleases(app, options.distributionDirectory, options.downloadsUrl);
+  if (options.distributionDirectory) {
+    if (!options.downloadsUrl) throw new Error('Downloads need the OSS bucket URL');
+    registerDownloads(app, options.distributionDirectory, options.publicUrl, options.downloadsUrl);
+  }
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof HttpFault)
       return reply.code(error.status).send({ error: { code: error.code, message: error.message } });

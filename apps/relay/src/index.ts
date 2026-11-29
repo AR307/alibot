@@ -16,12 +16,15 @@ function oauthClient(name: string): OAuthClient | undefined {
 const googleClient = oauthClient('GOOGLE');
 const githubClient = oauthClient('GITHUB');
 if (!process.env.JWT_SECRET) throw new Error('Set JWT_SECRET before starting Relay');
+if (!process.env.DOWNLOADS_URL)
+  throw new Error('Set DOWNLOADS_URL to the public URL of the OSS bucket with the downloads');
 const { app } = await createRelay({
   dataDir: process.env.DATA_DIR ?? join(homedir(), '.nekodot-relay'),
   jwtSecret: process.env.JWT_SECRET,
   publicUrl: process.env.PUBLIC_URL ?? `http://127.0.0.1:${port}`,
   logger: true,
   distributionDirectory: resolve(process.env.DISTRIBUTION_DIR ?? 'dist/distribution'),
+  downloadsUrl: process.env.DOWNLOADS_URL,
   clientOrigins: (process.env.CLIENT_ORIGINS ?? '').split(',').filter(Boolean),
   firebaseCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS,
   composioApiKey: process.env.COMPOSIO_API_KEY,

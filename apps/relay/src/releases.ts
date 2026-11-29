@@ -1,5 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -29,7 +28,8 @@ export const productReleaseSchema = z.object({
   }),
 });
 
-export function registerReleases(app: FastifyInstance, directory?: string) {
+/** Release files are in the OSS bucket at [storage]; the Relay keeps only latest.json. */
+export function registerReleases(app: FastifyInstance, directory?: string, storage?: string) {
   const latest = async () => {
     if (!directory) return null;
     try {
@@ -58,15 +58,11 @@ export function registerReleases(app: FastifyInstance, directory?: string) {
       const release = await latest();
       const path = `releases/${request.params.release}/${request.params.name}`;
       const entry = release && Object.values(release.artifacts).find((item) => item?.path === path);
-      if (!directory || !entry)
+      if (!storage || !entry)
         return reply.code(404).send({ error: { message: 'Release not found' } });
-      const file = join(directory, entry.path);
-      const info = await stat(file);
       return reply
-        .header('Content-Length', info.size)
-        .header('Content-Disposition', `attachment; filename="${request.params.name}"`)
-        .type('application/octet-stream')
-        .send(createReadStream(file));
+        .header('Cache-Control', 'no-store')
+        .redirect(storage.replace(/\/+$/, '') + '/' + entry.path);
     },
   );
 }

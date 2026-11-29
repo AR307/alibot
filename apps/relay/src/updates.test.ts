@@ -15,6 +15,7 @@ it('offers releases on node/client hello, leaves legacy nodes connected and refr
   const relay = await createRelay({
     dataDir: join(home, 'db'),
     distributionDirectory: home,
+    downloadsUrl: 'https://downloads.example.test',
     jwtSecret: 'isolated-update-test-secret',
     publicUrl: 'https://relay.example.test',
   });

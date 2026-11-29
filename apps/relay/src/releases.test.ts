@@ -2,6 +2,7 @@ import { it, expect } from 'vitest';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRelay } from './server';
+import { bucket } from './bucket.fixture';
 import product from '../../../package.json';
 
 it('serves versions and downloads without an account-level server update action', async () => {
@@ -10,11 +11,14 @@ it('serves versions and downloads without an account-level server update action'
   const distribution = join(home, 'distribution');
   const directory = join(distribution, 'releases/0.3.1-7');
   await mkdir(directory, { recursive: true });
+  // The release files are in the bucket; the Relay keeps latest.json.
+  const store = await bucket(distribution);
   const relay = await createRelay({
     dataDir: join(home, 'data'),
     jwtSecret: 'update-test-local-only',
     publicUrl: 'http://127.0.0.1',
     distributionDirectory: distribution,
+    downloadsUrl: store.url,
   });
   const url = await relay.app.listen({ host: '127.0.0.1', port: 0 });
   try {
@@ -49,6 +53,11 @@ it('serves versions and downloads without an account-level server update action'
     const check = await fetch(url + '/api/releases');
     expect(check.headers.get('cache-control')).toBe('no-store');
     expect(await check.json()).toMatchObject({ latest: manifest });
+    const sent = await fetch(url + '/downloads/' + manifest.artifacts.windows.path, {
+      redirect: 'manual',
+    });
+    expect(sent.status).toBe(302);
+    expect(sent.headers.get('location')).toBe(store.url + '/' + manifest.artifacts.windows.path);
     const download = await fetch(url + '/downloads/' + manifest.artifacts.windows.path);
     expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes);
     for (const target of ['macos', 'linux'] as const) {
@@ -62,5 +71,6 @@ it('serves versions and downloads without an account-level server update action'
     expect((await fetch(url + '/health')).status).toBe(200);
   } finally {
     await relay.app.close();
+    await store.close();
   }
 });
