@@ -11,6 +11,7 @@ import 'package:nekodot_native/features/balance.dart';
 import 'package:nekodot_native/features/local_setup.dart';
 import 'package:nekodot_native/data/json.dart';
 import 'package:nekodot_native/features/mcp.dart';
+import 'package:nekodot_native/features/plugin_catalog.dart';
 import 'package:nekodot_native/features/plugin_center.dart';
 import 'package:nekodot_native/features/settings.dart';
 import 'package:nekodot_native/platform/desktop.dart';
@@ -307,6 +308,19 @@ void main() {
         gone = await amap() == null;
       }
       result.add({'check': 'disconnecting removes it', 'passed': gone});
+    }
+
+    // ---------- Skills and plugins share the catalog with connectors ----------
+    for (final (index, kind) in [(17, 'skills'), (18, 'plugins')]) {
+      final opened = DateTime.now();
+      await show(PluginCenterPage(client: c, kind: kind));
+      await until(
+        '$kind list their entries',
+        () => find.byType(PluginTile).evaluate().isNotEmpty,
+        seconds: 180,
+      );
+      result.last['seconds'] = DateTime.now().difference(opened).inSeconds;
+      await shot('$index-$kind');
     }
 
     tester.view.reset();
