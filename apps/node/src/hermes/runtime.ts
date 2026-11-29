@@ -13,7 +13,6 @@ import { installRoutinePlugin } from './routines-plugin';
 import { installSecretsPlugin } from './secrets-plugin';
 import { installUsagePlugin } from './usage-plugin';
 import { installSpacesPlugin } from './spaces-plugin';
-import { installConnectorsPlugin } from './connectors-plugin';
 import { installSandboxPlugin } from './sandbox-plugin';
 import { installSearchPlugin } from './search-plugin';
 
@@ -203,11 +202,10 @@ export class ManagedHermes implements HermesRuntime {
       ['platform_toolsets', 'api_server'],
       [
         ...new Set([
-          ...(apiTools ?? ['hermes-api-server']),
+          ...(apiTools ?? ['hermes-api-server']).filter((name) => name !== 'nekodot-connectors'),
           'clarify',
           'nekodot-secrets',
           'nekodot-spaces',
-          'nekodot-connectors',
           'nekodot-sandbox',
         ]),
       ],
@@ -227,7 +225,6 @@ export class ManagedHermes implements HermesRuntime {
     await installSecretsPlugin(directory);
     const usageChanged = await installUsagePlugin(directory);
     const spaceChanged = await installSpacesPlugin(directory);
-    const connectorsChanged = await installConnectorsPlugin(directory);
     const sandboxChanged = await installSandboxPlugin(directory);
     const searchChanged = await installSearchPlugin(directory);
     // Web search runs on Model Studio only, never on Hermes's free foreign endpoints.
@@ -235,16 +232,19 @@ export class ManagedHermes implements HermesRuntime {
     const enabled = document.toJS().plugins?.enabled as string[] | undefined;
     // Dots no longer hand work to tasks: the tool that did so is switched off.
     const tasksRemoved = enabled?.includes('nekodot-tasks') ?? false;
+    // Apps are reached through their own official MCP servers: the connector tool is switched off.
+    const connectorsRemoved = enabled?.includes('nekodot-connectors') ?? false;
     document.setIn(
       ['plugins', 'enabled'],
       [
         ...new Set([
-          ...(enabled ?? []).filter((name) => name !== 'nekodot-tasks'),
+          ...(enabled ?? []).filter(
+            (name) => name !== 'nekodot-tasks' && name !== 'nekodot-connectors',
+          ),
           'nekodot-routines',
           'nekodot-secrets',
           'nekodot-usage',
           'nekodot-spaces',
-          'nekodot-connectors',
           'nekodot-sandbox',
           'nekodot-search',
         ]),
@@ -255,7 +255,8 @@ export class ManagedHermes implements HermesRuntime {
     if (document.hasIn(['plugins', 'entries', 'nekodot-tasks']))
       document.deleteIn(['plugins', 'entries', 'nekodot-tasks']);
     document.setIn(['plugins', 'entries', 'nekodot-spaces', 'socket'], this.bridge);
-    document.setIn(['plugins', 'entries', 'nekodot-connectors', 'socket'], this.bridge);
+    if (document.hasIn(['plugins', 'entries', 'nekodot-connectors']))
+      document.deleteIn(['plugins', 'entries', 'nekodot-connectors']);
     document.setIn(['plugins', 'entries', 'nekodot-sandbox', 'socket'], this.bridge);
     if (document.hasIn(['secrets', 'nekodot'])) document.deleteIn(['secrets', 'nekodot']);
     await writeFile(path, document.toString(), { mode: 0o600 });
@@ -263,7 +264,7 @@ export class ManagedHermes implements HermesRuntime {
       usageChanged ||
       tasksRemoved ||
       spaceChanged ||
-      connectorsChanged ||
+      connectorsRemoved ||
       sandboxChanged ||
       searchChanged
     );

@@ -4,7 +4,7 @@ import '../data/client.dart';
 import '../data/json.dart';
 import '../platform/desktop.dart';
 import '../ui/design.dart';
-import 'connectors.dart';
+import 'apps.dart';
 import 'extensions.dart';
 import 'mcp.dart';
 import 'local_setup.dart';
@@ -29,9 +29,7 @@ class PluginCenterPage extends StatefulWidget {
 }
 
 class _PluginCenterPageState extends State<PluginCenterPage> {
-  late String kind = widget.client.selectedNodeId == null
-      ? 'connectors'
-      : widget.kind;
+  late String kind = widget.kind;
   late final visited = <String>{kind};
   static const icons = {
     'skills': Symbols.auto_awesome,
@@ -61,76 +59,57 @@ class _PluginCenterPageState extends State<PluginCenterPage> {
           .where((n) => n['nodeId'] == c.selectedNodeId)
           .firstOrNull;
       void addComputer() => openPage(context, RunLocationPage(client: c));
-      final scope = kind == 'connectors'
-          ? Row(
+      final scope = ActionMenu<String>(
+        key: const ValueKey('plugin-center-computer'),
+        tooltip: c.tr('电脑', 'Computer'),
+        items: [
+          for (final node in nodes)
+            MenuAction(
+              value: '${node['nodeId']}',
+              label: '${node['name']}',
+              leading: StatusDot(
+                on: c.nodes[node['nodeId']]?.online == true,
+                size: 7,
+              ),
+              selected: node['nodeId'] == c.selectedNodeId,
+            ),
+          if (nodes.isNotEmpty) null,
+          MenuAction(
+            value: '',
+            label: c.tr('添加电脑', 'Add computer'),
+            icon: Symbols.add_to_queue,
+          ),
+        ],
+        onSelected: (id) {
+          if (id.isEmpty) {
+            addComputer();
+          } else {
+            c.selectNode(id);
+          }
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Symbols.person, size: 16, color: tone.ink2),
+                StatusDot(on: c.online, size: 7),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    '${c.account.me?['user']?['email'] ?? c.tr('账户', 'Account')}',
+                    '${selected?['name'] ?? c.tr('电脑', 'Computer')}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
+                const SizedBox(width: 8),
+                const Icon(Symbols.expand_more, size: 16),
               ],
-            )
-          : ActionMenu<String>(
-              key: const ValueKey('plugin-center-computer'),
-              tooltip: c.tr('电脑', 'Computer'),
-              items: [
-                for (final node in nodes)
-                  MenuAction(
-                    value: '${node['nodeId']}',
-                    label: '${node['name']}',
-                    leading: StatusDot(
-                      on: c.nodes[node['nodeId']]?.online == true,
-                      size: 7,
-                    ),
-                    selected: node['nodeId'] == c.selectedNodeId,
-                  ),
-                if (nodes.isNotEmpty) null,
-                MenuAction(
-                  value: '',
-                  label: c.tr('添加电脑', 'Add computer'),
-                  icon: Symbols.add_to_queue,
-                ),
-              ],
-              onSelected: (id) {
-                if (id.isEmpty) {
-                  addComputer();
-                } else {
-                  c.selectNode(id);
-                }
-              },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StatusDot(on: c.online, size: 7),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          '${selected?['name'] ?? c.tr('电脑', 'Computer')}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Symbols.expand_more, size: 16),
-                    ],
-                  ),
-                ),
-              ),
-            );
+            ),
+          ),
+        ),
+      );
       final body = ColoredBox(
         color: tone.base,
         child: LayoutBuilder(
@@ -201,13 +180,6 @@ class _PluginCenterPageState extends State<PluginCenterPage> {
                           enabled: item == kind,
                           child: !visited.contains(item)
                               ? const SizedBox.shrink()
-                              : item == 'connectors'
-                              ? ConnectorsBody(
-                                  key: ValueKey(
-                                    c.account.me?['user']?['userId'],
-                                  ),
-                                  client: c,
-                                )
                               : c.selectedNodeId == null
                               ? Center(
                                   child: TextButton.icon(
@@ -215,6 +187,11 @@ class _PluginCenterPageState extends State<PluginCenterPage> {
                                     icon: const Icon(Symbols.add_to_queue),
                                     label: Text(c.tr('添加电脑', 'Add computer')),
                                   ),
+                                )
+                              : item == 'connectors'
+                              ? AppsBody(
+                                  key: ValueKey('apps:${c.selectedNodeId}'),
+                                  client: c,
                                 )
                               : item == 'mcp'
                               ? McpBody(

@@ -27,9 +27,11 @@ import type { ConversationExecution } from './execution/sessions';
 import type { CommandOperations } from './command-operations';
 import type { McpServers } from './mcp';
 import type { McpMarket } from './mcp-market';
+import type { AppConnections } from './apps';
 interface RpcFeatures {
   mcp: McpServers;
   mcpMarket: McpMarket;
+  apps: AppConnections;
   spaces: Spaces;
   jobs: BackgroundJobs;
   secrets: BotSecrets;
@@ -70,6 +72,12 @@ export class NodeRpc {
         return this.features.mcp.toggle(request.params);
       case 'mcp.test':
         return this.features.mcp.test(request.params);
+      case 'apps.list':
+        return this.features.apps.list();
+      case 'apps.connect':
+        return this.features.apps.connect(request.params);
+      case 'apps.disconnect':
+        return this.features.apps.disconnect(request.params);
       case 'mcp.market.list':
         return this.features.mcpMarket.list(request.params);
       case 'mcp.market.configure':

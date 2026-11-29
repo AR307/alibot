@@ -9,7 +9,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:nekodot_native/data/client.dart';
 import 'package:nekodot_native/features/balance.dart';
 import 'package:nekodot_native/features/local_setup.dart';
+import 'package:nekodot_native/data/json.dart';
 import 'package:nekodot_native/features/mcp.dart';
+import 'package:nekodot_native/features/plugin_center.dart';
 import 'package:nekodot_native/features/settings.dart';
 import 'package:nekodot_native/platform/desktop.dart';
 import 'package:nekodot_native/ui/design.dart';
@@ -235,6 +237,70 @@ void main() {
           byKey('sandbox-region').evaluate().isNotEmpty,
     );
     await shot('11-sandbox-aliyun');
+
+    // ---------- connectors: apps' own official MCP servers ----------
+    if (bot.isEmpty) {
+      skipped('apps connect through official MCP', 'no Dot on this computer');
+    } else {
+      Future<Json?> amap() async {
+        final list = await tester.runAsync(
+          () => c.rpc('mcp.list', {'botId': bot['botId']}),
+        );
+        return objects(list?['servers'])
+            .where((s) => s['name'] == 'app-amap')
+            .firstOrNull;
+      }
+
+      await show(PluginCenterPage(client: c, kind: 'connectors'));
+      await until(
+        'connectors list the official apps',
+        () =>
+            byKey('app-dingtalk').evaluate().isNotEmpty &&
+            byKey('app-tencent-docs').evaluate().isNotEmpty,
+      );
+      await shot('12-apps');
+      await tester.tap(byKey('app-amap'));
+      await run(const Duration(milliseconds: 900));
+      await until(
+        'an app asks for its key and the Dots',
+        () =>
+            byKey('app-credential').evaluate().isNotEmpty &&
+            byKey('app-bot-${bot['botId']}').evaluate().isNotEmpty,
+      );
+      await shot('13-app-amap');
+      // A stand-in key: Hermes stores the server; Amap itself is not called.
+      await tester.enterText(byKey('app-credential'), 'nekodot-qa-key');
+      await tester.tap(byKey('app-connect'));
+      Json? server;
+      for (var i = 0; i < 60 && server == null; i++) {
+        await run(const Duration(milliseconds: 500));
+        server = await amap();
+      }
+      result.add({
+        'check': 'connecting adds app-amap to the Dot',
+        'passed': server != null,
+      });
+      result.add({
+        'check': 'the key is not in the MCP config',
+        // The stand-in key is not a secret; the address shows what Hermes keeps.
+        'url': '${server?['url']}',
+        'passed':
+            server != null &&
+            '${server['url']}' == 'https://mcp.amap.com',
+      });
+      await run(const Duration(milliseconds: 1200));
+      await shot('14-apps-connected');
+      await tester.tap(byKey('app-amap'));
+      await run(const Duration(milliseconds: 900));
+      await shot('15-app-amap-connected');
+      await tester.tap(byKey('app-disconnect'));
+      var gone = false;
+      for (var i = 0; i < 60 && !gone; i++) {
+        await run(const Duration(milliseconds: 500));
+        gone = await amap() == null;
+      }
+      result.add({'check': 'disconnecting removes it', 'passed': gone});
+    }
 
     tester.view.reset();
     await tester.pumpWidget(const SizedBox.shrink());

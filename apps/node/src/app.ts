@@ -15,6 +15,7 @@ import { FileLibrary } from './files';
 import { Extensions } from './extensions';
 import { McpServers } from './mcp';
 import { McpMarket } from './mcp-market';
+import { AppConnections } from './apps';
 import { BotScreens } from './screens';
 import { DesktopControl } from './desktop-control';
 import { Notifications } from './notifications';
@@ -73,6 +74,7 @@ export class NodeApplication {
   readonly extensions: Extensions;
   readonly mcp: McpServers;
   readonly mcpMarket: McpMarket;
+  readonly apps: AppConnections;
   readonly screens: BotScreens;
   readonly desktopControl: DesktopControl;
   readonly notifications: Notifications;
@@ -151,6 +153,7 @@ export class NodeApplication {
     this.extensions = new Extensions(this.database, this.bots, hermes, this.operations);
     this.mcp = new McpServers(this.bots, hermes);
     this.mcpMarket = new McpMarket(this.database, hermes, this.providers, this.mcp);
+    this.apps = new AppConnections(this.database, this.bots, hermes);
     this.screens = new BotScreens(hermes, this.bots, this.operations, desktop, this.workplaces);
     this.desktopControl = new DesktopControl(hermes, this.bots, desktop, this.screens.available);
     this.screens.onStatus = (status) => this.onLive({ kind: 'screen', status });
@@ -202,6 +205,7 @@ export class NodeApplication {
         extensions: this.extensions,
         mcp: this.mcp,
         mcpMarket: this.mcpMarket,
+        apps: this.apps,
         flow: this.flow,
         database: this.database,
         providers: this.providers,

@@ -395,6 +395,39 @@ export const rpcContracts = {
     }),
     result: nativeRecordSchema,
   },
+  'apps.list': {
+    params: empty,
+    result: z.strictObject({
+      apps: z.array(
+        z.strictObject({
+          appId: z.string(),
+          name: z.string(),
+          nameEn: z.string(),
+          /** Where the user gets the credential. */
+          setupUrl: z.string(),
+          /** A personal MCP URL, or a token. */
+          credential: z.enum(['url', 'token']),
+          /** The Dots connected to it. */
+          botIds: z.array(z.string()),
+        }),
+      ),
+    }),
+  },
+  'apps.connect': {
+    params: z.strictObject({
+      appId: z.string().min(1),
+      credential: z.string().trim().min(1).max(4000),
+      botIds: z.array(botSchema.shape.botId).min(1),
+    }),
+    result: z.strictObject({ botIds: z.array(z.string()) }),
+  },
+  'apps.disconnect': {
+    params: z.strictObject({
+      appId: z.string().min(1),
+      botIds: z.array(botSchema.shape.botId).min(1),
+    }),
+    result: z.strictObject({ botIds: z.array(z.string()) }),
+  },
   'mcp.toggle': {
     params: z.strictObject({ ...botTarget, name: z.string().min(1), enabled: z.boolean() }),
     result: nativeRecordSchema,

@@ -103,7 +103,6 @@ it.each(['null', '{}'])(
             'clarify',
             'nekodot-secrets',
             'nekodot-spaces',
-            'nekodot-connectors',
             'nekodot-sandbox',
           ],
         },

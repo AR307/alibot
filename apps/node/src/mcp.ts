@@ -11,7 +11,19 @@ export class McpServers {
 
   async list(botId: string) {
     this.bots.get(botId);
-    return this.hermes.management.rpc('mcp.servers.list', { profile: botId });
+    const result = await this.hermes.management.rpc<{
+      servers: { name: string; url?: string | null }[];
+    }>('mcp.servers.list', { profile: botId });
+    // Hermes lists URLs with their ${VAR} references resolved, and an app's personal URL holds
+    // its key: the apps' servers show only their site.
+    return {
+      ...result,
+      servers: result.servers.map((server) =>
+        server.name.startsWith('app-') && server.url
+          ? { ...server, url: new URL(server.url).origin }
+          : server,
+      ),
+    };
   }
 
   async add({ botId, name, config, bearerToken }: RpcParams<'mcp.add'>) {
